@@ -862,6 +862,72 @@
     }
     .settings-status.hidden { display: none; }
     .settings-status.error { background: rgba(193,91,91,0.12); color: #c15b5b; }
+
+    /* ── Meeting Mode ── */
+    .meeting-live-dot {
+      display: inline-block; width: 7px; height: 7px; border-radius: 50%;
+      background: #e05555; margin-left: 4px; vertical-align: middle;
+      animation: mlive-pulse 1.4s ease-in-out infinite;
+    }
+    .meeting-live-dot.hidden { display: none; }
+    @keyframes mlive-pulse {
+      0%,100% { box-shadow: 0 0 0 2px rgba(224,85,85,0.25); }
+      50%      { box-shadow: 0 0 0 5px rgba(224,85,85,0.06); }
+    }
+    .meeting-view { padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+    .meeting-start-btn {
+      display: flex; align-items: center; justify-content: center; gap: 8px;
+      width: 100%; padding: 13px 0; border-radius: 10px;
+      background: linear-gradient(135deg, #e05555 0%, #c03030 100%);
+      color: #fff; font-size: 14px; font-weight: 700; border: none; cursor: pointer;
+      letter-spacing: 0.02em; transition: opacity 0.15s;
+    }
+    .meeting-start-btn:hover { opacity: 0.88; }
+    .meeting-timer-row { display: flex; align-items: center; justify-content: space-between; }
+    .meeting-timer {
+      font-family: ui-monospace, "SF Mono", monospace; font-size: 32px; font-weight: 700;
+      color: #e05555; letter-spacing: 0.04em; line-height: 1;
+    }
+    .meeting-end-btn {
+      padding: 8px 16px; border-radius: 8px; border: 1px solid rgba(224,85,85,0.4);
+      background: rgba(224,85,85,0.1); color: #e05555; font-size: 13px; font-weight: 600;
+      cursor: pointer; transition: background 0.15s;
+    }
+    .meeting-end-btn:hover { background: rgba(224,85,85,0.18); }
+    .meeting-note-row { display: flex; gap: 8px; }
+    .meeting-note-input {
+      flex: 1; padding: 9px 12px; border-radius: 8px;
+      border: 1px solid var(--input-border); background: var(--input-bg);
+      color: var(--input-text); font-size: 13px; outline: none;
+    }
+    .meeting-note-input:focus { border-color: var(--input-focus-border); background: var(--input-focus-bg); }
+    .meeting-note-add {
+      padding: 9px 14px; border-radius: 8px; border: none;
+      background: #5b7fde; color: #fff; font-size: 13px; font-weight: 600; cursor: pointer;
+      transition: opacity 0.15s;
+    }
+    .meeting-note-add:hover { opacity: 0.85; }
+    .meeting-notes-list { display: flex; flex-direction: column; gap: 6px; }
+    .meeting-note-item {
+      display: flex; align-items: flex-start; gap: 10px;
+      background: var(--item-bg); border: 1px solid var(--item-border);
+      border-radius: 8px; padding: 9px 12px; font-size: 13px; color: var(--label);
+    }
+    .meeting-note-time {
+      font-family: ui-monospace, "SF Mono", monospace; font-size: 11px;
+      color: var(--preview); white-space: nowrap; padding-top: 1px; flex-shrink: 0;
+    }
+    .meeting-past-header {
+      font-size: 11px; font-weight: 700; text-transform: uppercase;
+      letter-spacing: 0.09em; color: var(--preview); margin-top: 4px;
+    }
+    .meeting-past-item {
+      background: var(--item-bg); border: 1px solid var(--item-border);
+      border-radius: 8px; padding: 10px 12px; cursor: pointer;
+    }
+    .meeting-past-item:hover { background: var(--item-hover-bg); }
+    .mpi-label { font-size: 13px; font-weight: 600; color: var(--label); }
+    .mpi-notes { font-size: 12px; color: var(--preview); margin-top: 4px; white-space: pre-wrap; }
   </style>
 </head>
 <body>
@@ -875,6 +941,7 @@
         <div class="view-toggle no-drag">
           <button class="view-btn active" id="snippetsViewBtn">Snippets</button>
           <button class="view-btn feed-btn" id="feedViewBtn">Feed <span class="feed-new-dot hidden" id="feedNewDot"></span></button>
+          <button class="view-btn" id="meetingViewBtn">🎙 Meeting <span class="meeting-live-dot hidden" id="meetingLiveDot"></span></button>
         </div>
         <span class="settings-btn no-drag" id="settingsBtn" title="Settings"><svg width="16" height="16" viewBox="0 0 36 36" fill="currentColor" aria-hidden="true"><path d="M32.9 15.793h-3.111a11.953 11.953 0 0 0-1.842-4.507l2.205-2.206a1.1 1.1 0 0 0 0-1.56l-1.673-1.672a1.1 1.1 0 0 0-1.56 0l-2.205 2.205a11.925 11.925 0 0 0-4.507-1.841V3.1A1.1 1.1 0 0 0 19.1 2h-2.2a1.1 1.1 0 0 0-1.1 1.1v3.112a11.925 11.925 0 0 0-4.507 1.841l-2.2-2.205a1.1 1.1 0 0 0-1.56 0L5.848 7.52a1.1 1.1 0 0 0 0 1.56l2.205 2.206a11.953 11.953 0 0 0-1.842 4.507H3.1A1.1 1.1 0 0 0 2 16.9v2.2a1.1 1.1 0 0 0 1.1 1.1h3.111a11.934 11.934 0 0 0 1.842 4.507l-2.205 2.212a1.1 1.1 0 0 0 0 1.56l1.673 1.673a1.1 1.1 0 0 0 1.56 0l2.205-2.205a11.925 11.925 0 0 0 4.507 1.841V32.9A1.1 1.1 0 0 0 16.9 34h2.2a1.1 1.1 0 0 0 1.1-1.1v-3.112a11.925 11.925 0 0 0 4.507-1.841l2.205 2.205a1.1 1.1 0 0 0 1.56 0l1.673-1.673a1.1 1.1 0 0 0 0-1.56l-2.205-2.205a11.934 11.934 0 0 0 1.842-4.507H32.9A1.1 1.1 0 0 0 34 19.1v-2.2a1.1 1.1 0 0 0-1.1-1.107ZM22.414 18A4.414 4.414 0 1 1 18 13.586 4.414 4.414 0 0 1 22.414 18Z"/></svg></span>
         <span class="theme-toggle no-drag" id="themeToggle" title="Toggle dark/light mode"></span>

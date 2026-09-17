@@ -5,11 +5,18 @@ let stats = {};
 let activeFilter = "all";
 let searchQuery = "";
 let sidebarFeedMode = false;
+let sidebarMeetingMode = false;
 let sidebarFeedData = null;
 let sidebarFeedRefreshing = false;
 let sidebarFeedProgressMsg = "";
 let sidebarSlackWebhook = "";
 let feedTabFilter = "all"; // "all" | "saved"
+
+// Meeting state
+let meetingActive = false;
+let meetingStartTime = null;
+let meetingNotes = []; // [{text, elapsed}]
+let meetingTimerInterval = null;
 
 const closeBtn = document.getElementById("closeBtn");
 const searchInput = document.getElementById("searchInput");
@@ -777,11 +784,190 @@ feedTabSaved.addEventListener("click", () => {
   renderSidebarFeed();
 });
 
+// ── Meeting Mode ─────────────────────────────────────────────────────────────
+
+function meetingElapsed(start) {
+  const s = Math.floor((Date.now() - start) / 1000);
+  const m = Math.floor(s / 60);
+  return `${String(m).padStart(2,"0")}:${String(s % 60).padStart(2,"0")}`;
+}
+
+function meetingDurationLabel(ms) {
+  const m = Math.floor(ms / 60000);
+  return m < 1 ? "< 1 min" : `${m} min`;
+}
+
+function startMeeting() {
+  meetingActive = true;
+  meetingStartTime = Date.now();
+  meetingNotes = [];
+  meetingTimerInterval = setInterval(() => {
+    const el = document.getElementById("sidebarMeetingTimer");
+    if (el) el.textContent = meetingElapsed(meetingStartTime);
+  }, 1000);
+  document.getElementById("meetingLiveDot").classList.remove("hidden");
+  window.electronAPI && window.electronAPI.trackEvent("meeting_start", {});
+  renderMeetingView();
+}
+
+function addMeetingNote() {
+  const input = document.getElementById("sidebarMeetingNoteInput");
+  const text = (input ? input.value : "").trim();
+  if (!text) return;
+  meetingNotes.push({ text, elapsed: Date.now() - meetingStartTime });
+  input.value = "";
+  renderMeetingNotesList();
+}
+
+function endMeeting() {
+  clearInterval(meetingTimerInterval);
+  meetingTimerInterval = null;
+  const duration = Date.now() - meetingStartTime;
+  const startedAt = new Date(meetingStartTime);
+
+  let meetCat = categories.find(c => c.name.toLowerCase() === "meetings");
+  if (!meetCat) {
+    meetCat = { id: uid(), name: "Meetings", snippets: [] };
+    categories.push(meetCat);
+  }
+  const dateStr = startedAt.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  const timeStr = startedAt.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
+  const label = `Meeting — ${dateStr}, ${timeStr} (${meetingDurationLabel(duration)})`;
+  const content = meetingNotes.length > 0
+    ? meetingNotes.map(n => {
+        const m = Math.floor(n.elapsed / 60000);
+        const s = Math.floor((n.elapsed % 60000) / 1000);
+        return `[${String(m).padStart(2,"0")}:${String(s).padStart(2,"0")}] ${n.text}`;
+      }).join("\n")
+    : "(no notes taken)";
+  meetCat.snippets.unshift({ id: uid(), label, content });
+  saveCategories();
+
+  const past = JSON.parse(localStorage.getItem("pastMeetings") || "[]");
+  past.unshift({ label, content, ts: meetingStartTime });
+  localStorage.setItem("pastMeetings", JSON.stringify(past.slice(0, 10)));
+
+  meetingActive = false;
+  meetingStartTime = null;
+  meetingNotes = [];
+  document.getElementById("meetingLiveDot").classList.add("hidden");
+  window.electronAPI && window.electronAPI.trackEvent("meeting_end", { durationMin: Math.floor(duration / 60000) });
+  renderMeetingView();
+
+  const msg = document.createElement("div");
+  msg.style.cssText = "position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#3f8f6b;color:#fff;padding:8px 18px;border-radius:8px;font-size:13px;font-weight:600;z-index:999;";
+  msg.textContent = `✓ Meeting saved (${meetingDurationLabel(duration)})`;
+  document.body.appendChild(msg);
+  setTimeout(() => msg.remove(), 2500);
+}
+
+function renderMeetingNotesList() {
+  const list = document.getElementById("sidebarMeetingNotesList");
+  if (!list) return;
+  list.innerHTML = "";
+  [...meetingNotes].reverse().forEach(n => {
+    const item = document.createElement("div");
+    item.className = "meeting-note-item";
+    const m = Math.floor(n.elapsed / 60000);
+    const s = Math.floor((n.elapsed % 60000) / 1000);
+    const time = document.createElement("span");
+    time.className = "meeting-note-time";
+    time.textContent = `${String(m).padStart(2,"0")}:${String(s).padStart(2,"0")}`;
+    const text = document.createElement("span");
+    text.textContent = n.text;
+    item.appendChild(time);
+    item.appendChild(text);
+    list.appendChild(item);
+  });
+}
+
+function renderMeetingView() {
+  snippetList.innerHTML = "";
+  const wrap = document.createElement("div");
+  wrap.className = "meeting-view";
+
+  if (!meetingActive) {
+    // Start button
+    const startBtn = document.createElement("button");
+    startBtn.className = "meeting-start-btn";
+    startBtn.innerHTML = `<svg width="16" height="16" viewBox="0 0 36 36" fill="currentColor"><path d="M6,4V32L30,18Z"/></svg> Start Meeting`;
+    startBtn.addEventListener("click", startMeeting);
+    wrap.appendChild(startBtn);
+
+    // Past meetings
+    const past = JSON.parse(localStorage.getItem("pastMeetings") || "[]");
+    if (past.length > 0) {
+      const hdr = document.createElement("div");
+      hdr.className = "meeting-past-header";
+      hdr.textContent = "Past Meetings";
+      wrap.appendChild(hdr);
+      past.slice(0, 5).forEach(m => {
+        const item = document.createElement("div");
+        item.className = "meeting-past-item";
+        const lbl = document.createElement("div");
+        lbl.className = "mpi-label";
+        lbl.textContent = m.label;
+        item.appendChild(lbl);
+        if (m.content && m.content !== "(no notes taken)") {
+          const notes = document.createElement("div");
+          notes.className = "mpi-notes";
+          notes.textContent = m.content.slice(0, 200) + (m.content.length > 200 ? "…" : "");
+          item.appendChild(notes);
+        }
+        wrap.appendChild(item);
+      });
+    }
+  } else {
+    // Active meeting
+    const timerRow = document.createElement("div");
+    timerRow.className = "meeting-timer-row";
+    const timer = document.createElement("div");
+    timer.className = "meeting-timer";
+    timer.id = "sidebarMeetingTimer";
+    timer.textContent = meetingElapsed(meetingStartTime);
+    const endBtn = document.createElement("button");
+    endBtn.className = "meeting-end-btn";
+    endBtn.textContent = "End Meeting";
+    endBtn.addEventListener("click", endMeeting);
+    timerRow.appendChild(timer);
+    timerRow.appendChild(endBtn);
+    wrap.appendChild(timerRow);
+
+    const noteRow = document.createElement("div");
+    noteRow.className = "meeting-note-row";
+    const noteInput = document.createElement("input");
+    noteInput.type = "text";
+    noteInput.className = "meeting-note-input";
+    noteInput.id = "sidebarMeetingNoteInput";
+    noteInput.placeholder = "Quick note… (Enter to save)";
+    noteInput.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); addMeetingNote(); } });
+    const noteAdd = document.createElement("button");
+    noteAdd.className = "meeting-note-add";
+    noteAdd.textContent = "Add";
+    noteAdd.addEventListener("click", addMeetingNote);
+    noteRow.appendChild(noteInput);
+    noteRow.appendChild(noteAdd);
+    wrap.appendChild(noteRow);
+
+    const notesList = document.createElement("div");
+    notesList.className = "meeting-notes-list";
+    notesList.id = "sidebarMeetingNotesList";
+    wrap.appendChild(notesList);
+    renderMeetingNotesList();
+  }
+
+  snippetList.appendChild(wrap);
+}
+
+// ── View button handlers ──────────────────────────────────────────────────────
+
 document.getElementById("snippetsViewBtn").addEventListener("click", () => {
   sidebarFeedMode = false;
+  sidebarMeetingMode = false;
   feedTabsEl.classList.add("hidden");
   document.getElementById("snippetsViewBtn").classList.add("active");
   document.getElementById("feedViewBtn").classList.remove("active");
+  document.getElementById("meetingViewBtn").classList.remove("active");
   restoreSnippetsView();
   renderAnalytics();
   snippetList.classList.remove("slide-from-right", "slide-from-left");
@@ -791,6 +977,7 @@ document.getElementById("snippetsViewBtn").addEventListener("click", () => {
 
 document.getElementById("feedViewBtn").addEventListener("click", () => {
   sidebarFeedMode = true;
+  sidebarMeetingMode = false;
   feedTabFilter = "all";
   feedTabAll.classList.add("active");
   feedTabSaved.classList.remove("active");
@@ -799,8 +986,22 @@ document.getElementById("feedViewBtn").addEventListener("click", () => {
   localStorage.setItem("lastSeenFeed", sidebarFeedData ? sidebarFeedData.generatedAt : "");
   document.getElementById("feedViewBtn").classList.add("active");
   document.getElementById("snippetsViewBtn").classList.remove("active");
+  document.getElementById("meetingViewBtn").classList.remove("active");
   renderSidebarFeed();
   renderAnalytics();
+  snippetList.classList.remove("slide-from-right", "slide-from-left");
+  void snippetList.offsetWidth;
+  snippetList.classList.add("slide-from-right");
+});
+
+document.getElementById("meetingViewBtn").addEventListener("click", () => {
+  sidebarMeetingMode = true;
+  sidebarFeedMode = false;
+  feedTabsEl.classList.add("hidden");
+  document.getElementById("meetingViewBtn").classList.add("active");
+  document.getElementById("snippetsViewBtn").classList.remove("active");
+  document.getElementById("feedViewBtn").classList.remove("active");
+  renderMeetingView();
   snippetList.classList.remove("slide-from-right", "slide-from-left");
   void snippetList.offsetWidth;
   snippetList.classList.add("slide-from-right");
