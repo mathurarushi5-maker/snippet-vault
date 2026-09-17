@@ -45,10 +45,17 @@ let editingSnippetId = null;
 let searchQuery = "";
 let toastTimeout = null;
 let feedMode = false;
+let meetingMode = false;
 let feedData = null;
 let feedRefreshing = false;
 let feedProgressMsg = "";
 let slackWebhook = "";
+
+// Meeting state
+let meetingActive = false;
+let meetingStartTime = null;
+let meetingNotes = []; // [{text, elapsed}]
+let meetingTimerInterval = null;
 
 const fab = document.getElementById("fab");
 const fabBadge = document.getElementById("fabBadge");
@@ -185,6 +192,7 @@ function handleCopyClick(snip, itemEl, badgeEl) {
 function showListView() {
   snippetForm.classList.add("hidden");
   categoryForm.classList.add("hidden");
+  document.getElementById("meetingPanel").classList.add("hidden");
   listEl.classList.remove("hidden");
   addRowEl.classList.remove("hidden");
   searchRow.classList.remove("hidden");
@@ -222,6 +230,7 @@ function showSnippetForm(snippetToEdit) {
   listEl.classList.add("hidden");
   addRowEl.classList.add("hidden");
   categoryForm.classList.add("hidden");
+  document.getElementById("meetingPanel").classList.add("hidden");
   snippetForm.classList.remove("hidden");
   searchRow.classList.add("hidden");
 }
@@ -231,6 +240,7 @@ function showCategoryForm() {
   listEl.classList.add("hidden");
   addRowEl.classList.add("hidden");
   snippetForm.classList.add("hidden");
+  document.getElementById("meetingPanel").classList.add("hidden");
   categoryForm.classList.remove("hidden");
   searchRow.classList.add("hidden");
 }
@@ -304,6 +314,7 @@ function renderTabs() {
 
     tab.addEventListener("click", () => {
       feedMode = false;
+      meetingMode = false;
       activeCategoryId = cat.id;
       searchQuery = "";
       searchInput.value = "";
@@ -344,14 +355,34 @@ function renderTabs() {
   }
   feedTab.addEventListener("click", () => {
     feedMode = true;
+    meetingMode = false;
     localStorage.setItem("lastSeenFeed", feedData ? feedData.generatedAt : "");
     renderAll();
   });
   tabsEl.appendChild(feedTab);
+
+  // Meeting tab
+  const meetingTab = document.createElement("div");
+  meetingTab.className = "tab no-drag" + (meetingMode ? " active" : "");
+  if (meetingActive) {
+    const dot = document.createElement("span");
+    dot.style.cssText = "width:7px;height:7px;border-radius:50%;background:#e05555;animation:meeting-pulse 1.4s ease-in-out infinite;flex-shrink:0;";
+    meetingTab.appendChild(dot);
+  }
+  const meetingLabel = document.createElement("span");
+  meetingLabel.textContent = meetingActive ? "Meeting" : "Meeting";
+  meetingTab.appendChild(meetingLabel);
+  meetingTab.addEventListener("click", () => {
+    feedMode = false;
+    meetingMode = true;
+    renderAll();
+  });
+  tabsEl.appendChild(meetingTab);
 }
 
 function renderList() {
   if (feedMode) { renderFeed(); return; }
+  if (meetingMode) { renderMeeting(); return; }
   listEl.innerHTML = "";
   const catIndex = categories.findIndex((c) => c.id === activeCategoryId);
   const cat = categories[catIndex];
@@ -658,6 +689,166 @@ document.getElementById("themeToggle").addEventListener("click", () => {
   localStorage.setItem("pm-theme", isDark ? "dark" : "light");
 });
 
+// ---------- Meeting Mode ----------
+
+function elapsedSince(start) {
+  const s = Math.floor((Date.now() - start) / 1000);
+  const m = Math.floor(s / 60);
+  const sec = s % 60;
+  return `${String(m).padStart(2, "0")}:${String(sec).padStart(2, "0")}`;
+}
+
+function elapsedLabel(ms) {
+  const m = Math.floor(ms / 60000);
+  if (m < 1) return "< 1 min";
+  return `${m} min`;
+}
+
+function startMeeting() {
+  meetingActive = true;
+  meetingStartTime = Date.now();
+  meetingNotes = [];
+  meetingTimerInterval = setInterval(() => {
+    const el = document.getElementById("meetingTimer");
+    if (el) el.textContent = elapsedSince(meetingStartTime);
+  }, 1000);
+  document.getElementById("meetingFabIndicator").classList.remove("hidden");
+  window.electronAPI && window.electronAPI.trackEvent("meeting_start", {});
+  renderMeeting();
+  renderTabs();
+}
+
+function addMeetingNote() {
+  const input = document.getElementById("meetingNoteInput");
+  const text = (input.value || "").trim();
+  if (!text) return;
+  meetingNotes.push({ text, elapsed: Date.now() - meetingStartTime });
+  input.value = "";
+  renderMeetingNotes();
+}
+
+function endMeeting() {
+  clearInterval(meetingTimerInterval);
+  meetingTimerInterval = null;
+  const duration = Date.now() - meetingStartTime;
+  const startedAt = new Date(meetingStartTime);
+
+  // Save to "Meetings" category
+  let meetCat = categories.find(c => c.name.toLowerCase() === "meetings");
+  if (!meetCat) {
+    meetCat = { id: uid(), name: "Meetings", snippets: [] };
+    categories.push(meetCat);
+  }
+  const dateStr = startedAt.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  const timeStr = startedAt.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
+  const label = `Meeting — ${dateStr}, ${timeStr} (${elapsedLabel(duration)})`;
+  const content = meetingNotes.length > 0
+    ? meetingNotes.map(n => {
+        const m = Math.floor(n.elapsed / 60000);
+        const s = Math.floor((n.elapsed % 60000) / 1000);
+        return `[${String(m).padStart(2,"0")}:${String(s).padStart(2,"0")}] ${n.text}`;
+      }).join("\n")
+    : "(no notes taken)";
+  meetCat.snippets.unshift({ id: uid(), label, content });
+  persistCategories();
+
+  // Save to localStorage for past meetings display
+  const past = JSON.parse(localStorage.getItem("pastMeetings") || "[]");
+  past.unshift({ label, content, ts: meetingStartTime });
+  localStorage.setItem("pastMeetings", JSON.stringify(past.slice(0, 10)));
+
+  meetingActive = false;
+  meetingStartTime = null;
+  meetingNotes = [];
+  document.getElementById("meetingFabIndicator").classList.add("hidden");
+  window.electronAPI && window.electronAPI.trackEvent("meeting_end", { durationMin: Math.floor(duration / 60000) });
+
+  renderMeeting();
+  renderTabs();
+  showToast(`Meeting saved to Meetings (${elapsedLabel(duration)})`);
+}
+
+function renderMeetingNotes() {
+  const list = document.getElementById("meetingNotesList");
+  if (!list) return;
+  list.innerHTML = "";
+  [...meetingNotes].reverse().forEach(n => {
+    const item = document.createElement("div");
+    item.className = "meeting-note-item";
+    const m = Math.floor(n.elapsed / 60000);
+    const s = Math.floor((n.elapsed % 60000) / 1000);
+    const time = document.createElement("span");
+    time.className = "meeting-note-time";
+    time.textContent = `${String(m).padStart(2,"0")}:${String(s).padStart(2,"0")}`;
+    const text = document.createElement("span");
+    text.textContent = n.text;
+    item.appendChild(time);
+    item.appendChild(text);
+    list.appendChild(item);
+  });
+}
+
+function renderMeeting() {
+  // Show/hide the meeting panel vs the normal list
+  const meetingPanel = document.getElementById("meetingPanel");
+  const listEl = document.getElementById("list");
+  const addRowEl = document.getElementById("addRow");
+  const searchRow = document.getElementById("searchRow");
+
+  listEl.classList.add("hidden");
+  addRowEl.classList.add("hidden");
+  searchRow.classList.add("hidden");
+  meetingPanel.classList.remove("hidden");
+
+  const idleEl = document.getElementById("meetingIdle");
+  const activeEl = document.getElementById("meetingActive");
+
+  if (meetingActive) {
+    idleEl.classList.add("hidden");
+    activeEl.classList.remove("hidden");
+    document.getElementById("meetingTimer").textContent = elapsedSince(meetingStartTime);
+    renderMeetingNotes();
+  } else {
+    idleEl.classList.remove("hidden");
+    activeEl.classList.add("hidden");
+
+    // Past meetings
+    const past = JSON.parse(localStorage.getItem("pastMeetings") || "[]");
+    const pastTitle = document.getElementById("meetingPastTitle");
+    const pastList = document.getElementById("meetingPastList");
+    if (past.length > 0) {
+      pastTitle.textContent = "Past Meetings";
+      pastList.innerHTML = "";
+      past.slice(0, 3).forEach(m => {
+        const item = document.createElement("div");
+        item.className = "meeting-past-item";
+        const meta = document.createElement("div");
+        meta.className = "mpi-meta";
+        meta.textContent = m.label;
+        const notes = document.createElement("div");
+        notes.className = "mpi-notes";
+        notes.textContent = m.content.slice(0, 120) + (m.content.length > 120 ? "…" : "");
+        item.appendChild(meta);
+        if (m.content !== "(no notes taken)") item.appendChild(notes);
+        pastList.appendChild(item);
+      });
+    } else {
+      pastTitle.textContent = "";
+      pastList.innerHTML = "";
+    }
+  }
+}
+
+// Wire up meeting buttons (called once after DOM ready)
+function initMeetingControls() {
+  document.getElementById("meetingStartBtn").addEventListener("click", startMeeting);
+  document.getElementById("meetingEndBtn").addEventListener("click", endMeeting);
+  document.getElementById("meetingNoteAdd").addEventListener("click", addMeetingNote);
+  document.getElementById("meetingNoteInput").addEventListener("keydown", (e) => {
+    if (e.key === "Enter") { e.preventDefault(); addMeetingNote(); }
+  });
+}
+
 // ---------- Feed ----------
 
 function feedAge(iso) {
@@ -917,6 +1108,7 @@ if (window.electronAPI) {
 
 loadCategories();
 loadFeed();
+initMeetingControls();
 
 // Track app_open once per day
 if (window.electronAPI) {

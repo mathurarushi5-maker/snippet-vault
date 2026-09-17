@@ -899,6 +899,79 @@
       transition: background 0.15s;
     }
     .clip-toast-skip:hover { background: rgba(255,255,255,0.08); }
+
+    /* ── Meeting Mode ── */
+    .meeting-fab-indicator {
+      width: 8px; height: 8px; border-radius: 50%;
+      background: #e05555; box-shadow: 0 0 0 2px rgba(224,85,85,0.3);
+      animation: meeting-pulse 1.4s ease-in-out infinite;
+    }
+    .meeting-fab-indicator.hidden { display: none; }
+    @keyframes meeting-pulse {
+      0%, 100% { box-shadow: 0 0 0 2px rgba(224,85,85,0.3); }
+      50%       { box-shadow: 0 0 0 5px rgba(224,85,85,0.08); }
+    }
+    .meeting-panel { padding: 12px 14px 14px; }
+    .meeting-idle { display: flex; flex-direction: column; gap: 10px; }
+    .meeting-start-btn {
+      display: flex; align-items: center; justify-content: center; gap: 8px;
+      width: 100%; padding: 11px 0; border-radius: 10px;
+      background: linear-gradient(135deg, #e05555 0%, #c03030 100%);
+      color: #fff; font-size: 13px; font-weight: 700; border: none; cursor: pointer;
+      letter-spacing: 0.02em; transition: opacity 0.15s;
+    }
+    .meeting-start-btn:hover { opacity: 0.88; }
+    .meeting-past-title {
+      font-size: 10px; font-weight: 700; text-transform: uppercase;
+      letter-spacing: 0.09em; color: var(--preview); margin-top: 4px;
+    }
+    .meeting-past-item {
+      background: var(--item-bg); border: 1px solid var(--item-border);
+      border-radius: 8px; padding: 8px 10px; font-size: 11.5px; color: var(--label);
+    }
+    .meeting-past-item .mpi-meta { font-size: 10px; color: var(--preview); margin-bottom: 3px; }
+    .meeting-past-item .mpi-notes { color: var(--preview); font-size: 11px; margin-top: 4px; white-space: pre-wrap; }
+    .meeting-active { display: flex; flex-direction: column; gap: 10px; }
+    .meeting-timer-row { display: flex; align-items: center; justify-content: space-between; }
+    .meeting-timer {
+      font-family: ui-monospace, "SF Mono", monospace; font-size: 26px; font-weight: 700;
+      color: #e05555; letter-spacing: 0.04em; line-height: 1;
+    }
+    .meeting-end-btn {
+      padding: 7px 14px; border-radius: 8px; border: 1px solid rgba(224,85,85,0.4);
+      background: rgba(224,85,85,0.1); color: #e05555; font-size: 12px; font-weight: 600;
+      cursor: pointer; transition: background 0.15s;
+    }
+    .meeting-end-btn:hover { background: rgba(224,85,85,0.18); }
+    .meeting-note-row { display: flex; gap: 6px; }
+    .meeting-note-input {
+      flex: 1; padding: 7px 10px; border-radius: 8px;
+      border: 1px solid var(--input-border); background: var(--input-bg);
+      color: var(--input-text); font-size: 12px; outline: none;
+    }
+    .meeting-note-input:focus { border-color: var(--input-focus-border); background: var(--input-focus-bg); }
+    .meeting-note-add {
+      padding: 7px 12px; border-radius: 8px; border: none;
+      background: #5b7fde; color: #fff; font-size: 12px; font-weight: 600; cursor: pointer;
+      transition: opacity 0.15s;
+    }
+    .meeting-note-add:hover { opacity: 0.85; }
+    .meeting-notes-list { display: flex; flex-direction: column; gap: 5px; max-height: 160px; overflow-y: auto; }
+    .meeting-note-item {
+      display: flex; align-items: flex-start; gap: 8px;
+      background: var(--item-bg); border: 1px solid var(--item-border);
+      border-radius: 7px; padding: 7px 9px; font-size: 12px; color: var(--label);
+    }
+    .meeting-note-time {
+      font-family: ui-monospace, "SF Mono", monospace; font-size: 10px;
+      color: var(--preview); white-space: nowrap; padding-top: 1px; flex-shrink: 0;
+    }
+    .meeting-summary-toast {
+      background: var(--item-bg); border: 1px solid var(--item-border);
+      border-radius: 10px; padding: 10px 12px; font-size: 12px; color: var(--preview);
+      text-align: center;
+    }
+    .meeting-summary-toast strong { color: var(--label); display: block; margin-bottom: 3px; }
   </style>
 </head>
 <body>
@@ -943,6 +1016,7 @@
         <div class="header-actions no-drag">
           <span class="theme-toggle" id="themeToggle" title="Toggle dark/light mode"></span>
           <span class="expand" id="expandBtn" title="Open full view"><svg width="22" height="22" viewBox="0 0 36 36" fill="currentColor" aria-hidden="true"><path d="M33,2H3A1,1,0,0,0,2,3V17a1,1,0,0,0,1,1H5a1,1,0,0,0,1-1V6H30V30H19a1,1,0,0,0-1,1v2a1,1,0,0,0,1,1H33a1,1,0,0,0,1-1V3A1,1,0,0,0,33,2Z"/><path d="M18.63574,27.7644A.78433.78433,0,0,0,19.19629,28,.80333.80333,0,0,0,20,27.24573V16.49585A.4973.4973,0,0,0,19.50415,16H8.75439A.80288.80288,0,0,0,8,16.80371a.78548.78548,0,0,0,.23535.56055L12.02148,21.15,2.97891,30.19236a1,1,0,0,0,0,1.41422l1.41433,1.41434a1,1,0,0,0,1.41423,0l9.04215-9.04239Z"/></svg></span>
+          <span class="meeting-fab-indicator hidden" id="meetingFabIndicator" title="Meeting in progress"></span>
           <span class="close" id="closeBtn" title="Quit Signal Vault"><svg width="20" height="20" viewBox="0 0 36 36" fill="currentColor" aria-hidden="true"><path d="M26.48528,6.68629,18,15.17157,9.51472,6.68629a1,1,0,0,0-1.41421,0L6.68629,8.10051a1,1,0,0,0,0,1.41421L15.17157,18,6.68629,26.48528a1,1,0,0,0,0,1.41421l1.41422,1.41422a1,1,0,0,0,1.41421,0L18,20.82843l8.48528,8.48528a1,1,0,0,0,1.41421,0l1.41422-1.41422a1,1,0,0,0,0-1.41421L20.82843,18l8.48528-8.48528a1,1,0,0,0,0-1.41421L27.89949,6.68629A1,1,0,0,0,26.48528,6.68629Z"/></svg></span>
         </div>
       </div>
@@ -976,6 +1050,28 @@
         <div class="form-actions">
           <button class="primary" id="categoryFormSave">Save</button>
           <button id="categoryFormCancel">Cancel</button>
+        </div>
+      </div>
+      <!-- Meeting Mode panel -->
+      <div class="meeting-panel hidden" id="meetingPanel">
+        <div class="meeting-idle" id="meetingIdle">
+          <button class="meeting-start-btn no-drag" id="meetingStartBtn">
+            <svg width="16" height="16" viewBox="0 0 36 36" fill="currentColor"><path d="M6,4V32L30,18Z"/></svg>
+            Start Meeting
+          </button>
+          <div class="meeting-past-title" id="meetingPastTitle"></div>
+          <div class="meeting-past-list" id="meetingPastList"></div>
+        </div>
+        <div class="meeting-active hidden" id="meetingActive">
+          <div class="meeting-timer-row">
+            <div class="meeting-timer" id="meetingTimer">00:00</div>
+            <button class="meeting-end-btn no-drag" id="meetingEndBtn">End Meeting</button>
+          </div>
+          <div class="meeting-note-row">
+            <input type="text" id="meetingNoteInput" class="meeting-note-input no-drag" placeholder="Quick note… (Enter to save)" />
+            <button class="meeting-note-add no-drag" id="meetingNoteAdd">Add</button>
+          </div>
+          <div class="meeting-notes-list" id="meetingNotesList"></div>
         </div>
       </div>
       <div class="toast" id="toast"><span id="toastMsg"></span><div class="toast-bar" id="toastBar"></div></div>
