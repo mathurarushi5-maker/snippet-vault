@@ -967,7 +967,7 @@ document.getElementById("snippetsViewBtn").addEventListener("click", () => {
   feedTabsEl.classList.add("hidden");
   document.getElementById("snippetsViewBtn").classList.add("active");
   document.getElementById("feedViewBtn").classList.remove("active");
-  document.getElementById("meetingViewBtn").classList.remove("active");
+  if (meetingViewBtn) meetingViewBtn.classList.remove("active");
   restoreSnippetsView();
   renderAnalytics();
   snippetList.classList.remove("slide-from-right", "slide-from-left");
@@ -986,7 +986,7 @@ document.getElementById("feedViewBtn").addEventListener("click", () => {
   localStorage.setItem("lastSeenFeed", sidebarFeedData ? sidebarFeedData.generatedAt : "");
   document.getElementById("feedViewBtn").classList.add("active");
   document.getElementById("snippetsViewBtn").classList.remove("active");
-  document.getElementById("meetingViewBtn").classList.remove("active");
+  if (meetingViewBtn) meetingViewBtn.classList.remove("active");
   renderSidebarFeed();
   renderAnalytics();
   snippetList.classList.remove("slide-from-right", "slide-from-left");
@@ -994,18 +994,21 @@ document.getElementById("feedViewBtn").addEventListener("click", () => {
   snippetList.classList.add("slide-from-right");
 });
 
-document.getElementById("meetingViewBtn").addEventListener("click", () => {
-  sidebarMeetingMode = true;
-  sidebarFeedMode = false;
-  feedTabsEl.classList.add("hidden");
-  document.getElementById("meetingViewBtn").classList.add("active");
-  document.getElementById("snippetsViewBtn").classList.remove("active");
-  document.getElementById("feedViewBtn").classList.remove("active");
-  renderMeetingView();
-  snippetList.classList.remove("slide-from-right", "slide-from-left");
-  void snippetList.offsetWidth;
-  snippetList.classList.add("slide-from-right");
-});
+const meetingViewBtn = document.getElementById("meetingViewBtn");
+if (meetingViewBtn) {
+  meetingViewBtn.addEventListener("click", () => {
+    sidebarMeetingMode = true;
+    sidebarFeedMode = false;
+    if (feedTabsEl) feedTabsEl.classList.add("hidden");
+    meetingViewBtn.classList.add("active");
+    document.getElementById("snippetsViewBtn").classList.remove("active");
+    document.getElementById("feedViewBtn").classList.remove("active");
+    renderMeetingView();
+    snippetList.classList.remove("slide-from-right", "slide-from-left");
+    void snippetList.offsetWidth;
+    snippetList.classList.add("slide-from-right");
+  });
+}
 
 if (window.electronAPI) {
   window.electronAPI.onDigestUpdated((d) => {
