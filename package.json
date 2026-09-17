@@ -1,0 +1,40 @@
+{
+  "name": "signal-vault-desktop",
+  "version": "0.1.0",
+  "description": "Always-on-top floating snippet vault for PMs. Works over any application, not just the browser.",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --mac dmg"
+  },
+  "build": {
+    "appId": "com.pm.snippetvault",
+    "productName": "Signal Vault",
+    "files": [
+      "main.js",
+      "preload.js",
+      "index.html",
+      "sidebar.html",
+      "renderer.js",
+      "sidebar.js",
+      "package.json"
+    ],
+    "mac": {
+      "target": "dmg",
+      "category": "public.app-category.productivity"
+    },
+    "dmg": {
+      "title": "Signal Vault"
+    }
+  },
+  "devDependencies": {
+    "electron": "^30.0.9",
+    "electron-builder": "^24.13.3",
+    "playwright-core": "^1.62.1"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^0.116.0",
+    "@spectrum-icons/workflow": "^4.3.1",
+    "dotenv": "^17.4.2"
+  }
+}

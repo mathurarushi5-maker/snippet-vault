@@ -1,0 +1,25 @@
+const { contextBridge, ipcRenderer, shell } = require("electron");
+
+contextBridge.exposeInMainWorld("electronAPI", {
+  copyToClipboard: (text) => ipcRenderer.invoke("copy-to-clipboard", text),
+  resizeWindow: (expanded) => ipcRenderer.send("resize-window", { expanded }),
+  quitApp: () => ipcRenderer.send("quit-app"),
+  openSidebar: () => ipcRenderer.send("open-sidebar"),
+  closeSidebar: () => ipcRenderer.send("close-sidebar"),
+  getDigest: () => ipcRenderer.invoke("get-digest"),
+  runDigest: () => ipcRenderer.invoke("run-digest"),
+  saveDigestItem: (id) => ipcRenderer.invoke("save-digest-item", id),
+  noteDigestItem: (id) => ipcRenderer.invoke("note-digest-item", id),
+  getSettings: () => ipcRenderer.invoke("get-settings"),
+  saveSettings: (s) => ipcRenderer.invoke("save-settings", s),
+  onDigestUpdated: (cb) => ipcRenderer.on("digest-updated", (_, d) => cb(d)),
+  onDigestProgress: (cb) => ipcRenderer.on("digest-progress", (_, msg) => cb(msg)),
+  onClipboardUrl: (cb) => ipcRenderer.on("clipboard-url", (_, url) => cb(url)),
+  getStockQuotes: () => ipcRenderer.invoke("get-stock-quotes"),
+  trackEvent: (event, props) => ipcRenderer.invoke("track-event", { event, props }),
+  showFabMenu: () => ipcRenderer.send("show-fab-menu"),
+  showToastWindow: () => ipcRenderer.send("show-toast-window"),
+  hideToastWindow: () => ipcRenderer.send("hide-toast-window"),
+  openExternal: (url) => shell.openExternal(url),
+  sendToSlack: (webhookUrl, item) => ipcRenderer.invoke("send-to-slack", { webhookUrl, item }),
+});
