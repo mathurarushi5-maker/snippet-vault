@@ -1041,6 +1041,13 @@ const settingsStatus   = document.getElementById("settingsStatus");
 
 async function openSettings() {
   settingsPanel.classList.remove("hidden");
+  if (!window.electronAPI) {
+    settingsSaveBtn.disabled = true;
+    settingsClearBtn.disabled = true;
+    showSettingsStatus("Integrations are available in the desktop app, not this browser preview.", true);
+    settingsBack.focus();
+    return;
+  }
   const input = document.getElementById("slackWebhookInput");
   if (input) { input.value = sidebarSlackWebhook; input.focus(); }
   const s = await window.electronAPI.getSettings();
@@ -1052,6 +1059,7 @@ function closeSettings() {
   settingsPanel.classList.add("hidden");
   settingsStatus.classList.add("hidden");
   settingsStatus.classList.remove("error");
+  settingsBtn.focus();
 }
 
 function showSettingsStatus(msg, isError) {
@@ -1063,6 +1071,25 @@ function showSettingsStatus(msg, isError) {
 
 settingsBtn.addEventListener("click", openSettings);
 settingsBack.addEventListener("click", closeSettings);
+
+[
+  [settingsBtn, "Settings"],
+  [document.getElementById("themeToggle"), "Toggle dark/light mode"],
+  [closeBtn, "Close sidebar"],
+  [settingsBack, "Back"],
+].forEach(([control, label]) => {
+  control.setAttribute("role", "button");
+  control.setAttribute("tabindex", "0");
+  control.setAttribute("aria-label", label);
+  control.addEventListener("keydown", event => {
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      control.click();
+    }
+  });
+});
+
+if (!window.electronAPI) closeBtn.classList.add("hidden");
 
 settingsSaveBtn.addEventListener("click", async () => {
   const val = document.getElementById("slackWebhookInput").value.trim();

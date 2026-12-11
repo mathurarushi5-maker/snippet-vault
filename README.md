@@ -14,6 +14,16 @@ exported/shared with teammates.
 
 ## Setup
 
+### Local UI preview
+
+From the project directory, run `python3 -m http.server 4174 --bind 127.0.0.1`
+and open `http://127.0.0.1:4174/sidebar.html`. Reload after source edits.
+This previews the desktop sidebar UI only; Electron integrations, feed fetching,
+and desktop window controls require the desktop app (`npm start`).
+Snippet storage in the browser preview is separate from the desktop app.
+
+### Chrome extension
+
 1. Open `chrome://extensions` in Chrome (or `edge://extensions` in Edge).
 2. Enable **Developer mode** (top right).
 3. Click **Load unpacked** and select this folder.
