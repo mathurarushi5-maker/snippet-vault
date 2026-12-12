@@ -505,3 +505,37 @@ ipcMain.handle("send-to-slack", async (_, { webhookUrl, item }) => {
   });
   if (!res.ok) throw new Error(`Slack returned ${res.status}`);
 });
+
+// ── Meetings ────────────────────────────────────────────────────
+
+// Calendar hosts rarely allow cross-origin reads, so the renderer asks the main
+// process to read a private ICS link. Only http(s)/webcal text is returned.
+const ICS_MAX_BYTES = 5 * 1024 * 1024;
+ipcMain.handle("fetch-calendar", async (_, rawUrl) => {
+  let url;
+  try {
+    url = new URL(String(rawUrl || "").trim().replace(/^webcals?:\/\//i, "https://"));
+  } catch {
+    return { error: "That doesn't look like a calendar link." };
+  }
+  if (!/^https?:$/.test(url.protocol)) return { error: "Use an https:// or webcal:// calendar link." };
+  try {
+    const res = await fetch(url, { headers: { Accept: "text/calendar, text/plain" }, signal: AbortSignal.timeout(15000) });
+    if (!res.ok) return { error: `The calendar server returned ${res.status}.` };
+    const length = Number(res.headers.get("content-length") || 0);
+    if (length > ICS_MAX_BYTES) return { error: "That calendar is too large to load." };
+    const text = await res.text();
+    if (text.length > ICS_MAX_BYTES) return { error: "That calendar is too large to load." };
+    if (!text.includes("BEGIN:VCALENDAR")) return { error: "That link didn't return a calendar (ICS) file." };
+    return { text };
+  } catch (e) {
+    return { error: e.name === "TimeoutError" ? "The calendar took too long to respond." : "Couldn't reach that calendar link." };
+  }
+});
+
+ipcMain.handle("request-microphone", async () => {
+  if (process.platform !== "darwin") return true;
+  const { systemPreferences } = require("electron");
+  if (systemPreferences.getMediaAccessStatus("microphone") === "granted") return true;
+  return systemPreferences.askForMediaAccess("microphone");
+});

@@ -1,89 +1,99 @@
-# PM Snippet Vault
+# Signal Vault
 
-**What it solves:** PMs retype the same links, ticket responses, and boilerplate
-messages dozens of times a day across Jira, Slack, Confluence, and email. This
-extension stores them once, organized by category, and inserts them directly
-into whatever field you're typing in with one click — no app-switching, no
-hunting through tabs for the roadmap link again.
+A floating, always-on-top workspace for product managers. It keeps the links,
+replies and boilerplate you retype every day one click away, brings a short
+daily digest of the signals you follow, and gives every meeting a calendar,
+notes, recording and a searchable record.
 
-**Why this isn't already solved by existing tooling:** Slack, Jira, and email
-each have their own saved-reply/template features, but none of them work
-*across* the others — a PM's day spans all of them. This is a single vault
-that follows you between tools, syncs across your devices, and can be
-exported/shared with teammates.
+It runs as a macOS desktop app (Electron) and as a static web app in `docs/`.
+Everything is stored on your device. There are no accounts and no backend.
 
-## Setup
+## What's inside
+
+**Snippets**
+- Save snippets by category (Links, Tickets, Messages, Meetings, or your own)
+  and copy them in one click. `{placeholders}` prompt for values first.
+- **⌘K / Ctrl+K** opens quick copy: type, arrow keys, Enter.
+- Pin favourites, switch to compact rows, and press `/` to search.
+- Insight charts above the list: a category shelf, a 14-day copy rhythm and an
+  hour-of-day dial.
+
+**Feed** (desktop)
+- A daily digest pulled from live RSS sources and summarised by Claude, with
+  signal levels, save-for-later, notes and Send to Slack.
+- Competitor stock quotes.
+
+**Meetings**
+- Connect an ICS calendar (URL or file) to see your week, today's timeline and
+  a prep sheet with attendees, agenda and carried-over actions.
+- Turn **Record this meeting** on per event. Mark decisions, actions and
+  questions as you go; recordings play back with markers on the waveform.
+- Each meeting keeps Summary, Transcript and Notes tabs, and search covers all
+  of them.
+- The **Sample data** switch shows a sample week. It's held in memory only and
+  never saved.
+
+## Run it
+
+### Desktop app
+
+```sh
+npm install
+npm start          # run in development
+npm run dist       # build a macOS .dmg into dist/
+```
+
+The Feed digest uses the `claude` CLI if it is installed and logged in.
+Otherwise it uses an API key from a `.env` file in the project root:
+
+```sh
+ANTHROPIC_API_KEY=your-key
+```
+
+`.env` is ignored by git. Recording asks for microphone access the first time
+you turn it on.
+
+### Web app
+
+`docs/index.html` is a self-contained build of the workspace (snippets and
+meetings) that can be served from GitHub Pages using the `docs/` folder. Live
+digests and stock quotes need the desktop app.
 
 ### Local UI preview
 
-From the project directory, run `python3 -m http.server 4174 --bind 127.0.0.1`
-and open `http://127.0.0.1:4174/sidebar.html`. Reload after source edits.
-This previews the desktop sidebar UI only; Electron integrations, feed fetching,
-and desktop window controls require the desktop app (`npm start`).
-Snippet storage in the browser preview is separate from the desktop app.
+```sh
+python3 -m http.server 4174 --bind 127.0.0.1
+```
 
-### Chrome extension
+Open `http://127.0.0.1:4174/sidebar.html` and reload after edits. This previews
+the desktop UI only, with browser storage that is separate from the desktop
+app.
 
-1. Open `chrome://extensions` in Chrome (or `edge://extensions` in Edge).
-2. Enable **Developer mode** (top right).
-3. Click **Load unpacked** and select this folder.
-4. Pin the extension to your toolbar for quick access.
+## Project layout
 
-No accounts, no API keys, no backend — everything is stored locally via
-`chrome.storage.sync`, which also means it syncs across your own
-Chrome-signed-in devices automatically.
+| Path | What it is |
+|---|---|
+| `main.js`, `preload.js` | Electron main process, windows, IPC, digest and calendar fetching |
+| `index.html`, `renderer.js` | Floating companion launcher |
+| `sidebar.html`, `sidebar.js` | Full workspace: snippets, feed, meetings |
+| `docs/index.html` | Hosted web app |
+| `docs/workspace.css`, `docs/workspace-ui.js` | Shared visual system and insight charts |
+| `docs/meetings.js`, `docs/meetings.css`, `docs/meetings-sample.js` | Meetings module and sample week |
+| `docs/companion.css` | Companion launcher styles |
+| `DESIGN.md` | Design conventions: palette, type, shape, motion |
 
-## Usage
+## Design
 
-**Toolbar popup** (full management — add/edit/delete snippets and categories):
-1. Click into any field on any page (a Jira comment box, a Slack message,
-   a Gmail compose window, a Confluence doc).
-2. Click the extension icon in your toolbar.
-3. Pick a category tab (Links / Tickets / Messages / Videos, or your own).
-4. Click **Insert** on a snippet — it drops into the field at your cursor.
-   If a snippet has a `{placeholder}` (e.g. `{ticket_id}`), you'll get a
-   quick prompt to fill it in first.
-5. Click **Copy** instead if you'd rather paste it yourself, or if insertion
-   doesn't work on a particular site.
-6. Click **Edit** on any snippet to update it in place, or **Delete** to
-   remove it.
-7. Click **+ Add snippet** to create a new one, or **+ Category** to add a
-   new category. Click the small **×** on a tab to delete that category
-   (you always need at least one).
+Porcelain base, ink type and a cobalt accent for actions, with six semantic
+hues (cobalt, teal, saffron, coral, plum, moss) for categories, views, charts
+and meeting series. Serif display type, system UI text, monoline icons, flat
+surfaces and brief mechanical motion that respects reduced-motion settings.
+Light and dark themes. See [DESIGN.md](DESIGN.md).
 
-**Floating button** (same capabilities, no toolbar click needed):
-A small dark circle with an amber dot sits in the bottom-right corner of
-every page. Click a field, click the floating button, and you get the same
-categories, snippets, and add/edit/delete controls as the toolbar popup —
-just without leaving the page or reaching for the toolbar. It reads and
-writes the same storage, so anything you change in either place shows up
-in both.
+## Not there yet
 
-## What it doesn't do yet
-
-- **No export/import between teammates yet** (planned — this is the piece that
-  turns it from a personal tool into something the team shares).
-- **Insertion coverage:** tested against standard `<input>`/`<textarea>` fields and
-  `contenteditable` regions (Slack web, Gmail, Confluence). Some sites with
-  unusual custom editors may not accept direct insertion — Copy is the
-  fallback there, and the extension falls back to clipboard automatically
-  if direct insertion fails.
-- **No AI personalization of snippets yet** (e.g. auto-adjusting tone for a
-  customer vs. a teammate) — cut from the initial build to keep the core
-  loop reliable; a natural next step.
-- **No capture-from-page yet.** Right now the vault only pushes snippets
-  *into* pages. Letting a PM highlight text on a live page (a Slack thread,
-  a customer email) and save it straight into a category — instead of
-  retyping it into the Add Snippet form — is the highest-value next feature.
-- **Floating button's placeholder fill uses a plain browser prompt**, not the
-  nicer inline form the toolbar popup has. Fine functionally, worth
-  upgrading to match if there's time.
-- **Category rename isn't supported** — you can add or delete a category,
-  but not rename one in place yet.
-
-## Demo script
-
-Open a real Jira ticket, a Slack message box, and an email draft. Using the
-floating button on each page (no toolbar clicks needed), insert a link into
-one, a filled-in ticket template into another, and a boilerplate message
-into the third — without retyping anything, and without leaving the page.
+- Recording captures the microphone only (not system audio from the call).
+- Automatic transcription and meeting summaries are not connected; the sample
+  week shows how they will look.
+- A live recording does not survive an app reload.
+- No sharing or export of snippets between teammates yet.

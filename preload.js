@@ -21,5 +21,7 @@ contextBridge.exposeInMainWorld("electronAPI", {
   showToastWindow: () => ipcRenderer.send("show-toast-window"),
   hideToastWindow: () => ipcRenderer.send("hide-toast-window"),
   openExternal: (url) => shell.openExternal(url),
+  fetchCalendar: (url) => ipcRenderer.invoke("fetch-calendar", url),
+  requestMicrophone: () => ipcRenderer.invoke("request-microphone"),
   sendToSlack: (webhookUrl, item) => ipcRenderer.invoke("send-to-slack", { webhookUrl, item }),
 });

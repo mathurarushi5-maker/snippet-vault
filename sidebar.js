@@ -1,4 +1,4 @@
-const CATEGORY_COLORS = ["#e8a33d", "#5b7fde", "#3f8f6b", "#c15b5b", "#8b6fc9"];
+const CATEGORY_COLORS = ["var(--hue-cobalt)", "var(--hue-teal)", "var(--hue-saffron)", "var(--hue-coral)", "var(--hue-plum)", "var(--hue-moss)"];
 
 let categories = [];
 let stats = {};
@@ -11,12 +11,6 @@ let sidebarFeedRefreshing = false;
 let sidebarFeedProgressMsg = "";
 let sidebarSlackWebhook = "";
 let feedTabFilter = "all"; // "all" | "saved"
-
-// Meeting state
-let meetingActive = false;
-let meetingStartTime = null;
-let meetingNotes = []; // [{text, elapsed}]
-let meetingTimerInterval = null;
 
 const closeBtn = document.getElementById("closeBtn");
 const searchInput = document.getElementById("searchInput");
@@ -64,6 +58,7 @@ function recordCopy(snippetId) {
   s.todayCopies++;
   s.lastCopied = Date.now();
   localStorage.setItem("snippetStats", JSON.stringify(stats));
+  if (window.vaultUI) window.vaultUI.logCopy();
 }
 
 function computeAnalytics() {
@@ -146,6 +141,7 @@ function makePill(name, color, active) {
     const dot = document.createElement("span");
     dot.className = "dot";
     dot.style.background = color;
+    pill.style.setProperty("--pill", color);
     pill.appendChild(dot);
   }
   pill.appendChild(document.createTextNode(name));
@@ -302,30 +298,30 @@ function handleCopy(snip, badge, cardEl) {
     text = fillPlaceholders(text, values);
   }
 
-  if (window.electronAPI) {
-    window.electronAPI.copyToClipboard(text).then(() => {
-      recordCopy(snip.id);
-      renderAnalytics();
-      if (badge) {
-        const s = stats[snip.id];
-        badge.textContent = `${s.copies}×`;
-        badge.classList.remove("flash");
-        void badge.offsetWidth;
-        badge.classList.add("flash");
-        setTimeout(() => badge.classList.remove("flash"), 400);
-        badge.classList.remove("pop");
-        void badge.offsetWidth;
-        badge.classList.add("pop");
-        setTimeout(() => badge.classList.remove("pop"), 360);
-      }
-      if (cardEl) {
-        cardEl.classList.remove("card-flash");
-        void cardEl.offsetWidth;
-        cardEl.classList.add("card-flash");
-        setTimeout(() => cardEl.classList.remove("card-flash"), 560);
-      }
-    });
-  }
+  const copying = window.electronAPI
+    ? window.electronAPI.copyToClipboard(text)
+    : navigator.clipboard.writeText(text);
+  copying.then(() => {
+    recordCopy(snip.id);
+    renderAnalytics();
+    if (badge) {
+      const s = stats[snip.id];
+      badge.textContent = `${s.copies}×`;
+      badge.classList.remove("flash");
+      void badge.offsetWidth;
+      badge.classList.add("flash");
+      setTimeout(() => badge.classList.remove("flash"), 400);
+      badge.classList.remove("pop");
+      void badge.offsetWidth;
+      badge.classList.add("pop");
+      setTimeout(() => badge.classList.remove("pop"), 360);
+    }
+    if (cardEl && window.vaultUI) window.vaultUI.copied(cardEl);
+    window.vaultUI.notice("Copied. Ready for your next conversation.");
+  }).catch(error => {
+    console.error("Snippet copy failed", error);
+    window.vaultUI.notice("Could not copy. Allow clipboard access and try again.");
+  });
 }
 
 function showInlineEdit(snip, cat, card) {
@@ -395,6 +391,10 @@ function handleDelete(snip, cat) {
 
 function updateAddCategorySelect() {
   addCategory.innerHTML = "";
+  if (categories.length === 0) {
+    categories.push({ id: uid(), name: "General", snippets: [] });
+    saveCategories();
+  }
   categories.forEach(cat => {
     const opt = document.createElement("option");
     opt.value = cat.id;
@@ -419,7 +419,11 @@ function handleAddSave() {
   const label = addLabel.value.trim();
   const content = addContent.value.trim();
   const catId = addCategory.value;
-  if (!label || !content) return;
+  if (!label || !content) {
+    window.vaultUI.notice("Give your snippet a name and some content before saving.");
+    (!label ? addLabel : addContent).focus();
+    return;
+  }
   const cat = categories.find(c => c.id === catId);
   if (!cat) return;
   cat.snippets.push({ id: uid(), label, content });
@@ -430,7 +434,9 @@ function handleAddSave() {
 
 function renderAll() {
   renderAnalytics();
-  if (sidebarFeedMode) {
+  if (sidebarMeetingMode) {
+    return;
+  } else if (sidebarFeedMode) {
     renderSidebarFeed();
   } else {
     renderFilters();
@@ -457,6 +463,12 @@ searchInput.addEventListener("input", e => {
 addSnippetBtn.addEventListener("click", showAddForm);
 addSaveBtn.addEventListener("click", handleAddSave);
 addCancelBtn.addEventListener("click", hideAddForm);
+
+// The quick-copy palette writes stats directly; reload so in-memory data stays current.
+window.addEventListener("vault:data-changed", () => {
+  loadData();
+  renderAll();
+});
 
 // Refresh when widget copies something (localStorage write from other window)
 window.addEventListener("storage", e => {
@@ -488,6 +500,8 @@ function feedAge(iso) {
   return `${Math.floor(h / 24)}d ago`;
 }
 
+const FEED_TONES = ["var(--hue-teal)", "var(--hue-plum)", "var(--hue-saffron)", "var(--hue-moss)", "var(--hue-cobalt)", "var(--hue-coral)"];
+function feedTone(cat) { let n = 0; for (const ch of String(cat || "")) n = (n * 31 + ch.charCodeAt(0)) >>> 0; return FEED_TONES[n % FEED_TONES.length]; }
 function catClass(cat) { return cat.replace(/[^a-zA-Z]/g, "-"); }
 
 function signalLabel(s) {
@@ -506,6 +520,13 @@ const STOCK_TICKERS = [
 ];
 
 async function renderStockCards(grid) {
+  if (!window.electronAPI) {
+    const message = document.createElement("p");
+    message.className = "settings-hint";
+    message.textContent = "Live market quotes are available in the desktop app.";
+    grid.appendChild(message);
+    return;
+  }
   // Skeleton cards while loading
   STOCK_TICKERS.forEach(t => {
     const card = document.createElement("div");
@@ -545,6 +566,7 @@ function buildSidebarFeedItem(item) {
   top.className = "feed-item-top";
   const badge = document.createElement("span");
   badge.className = "feed-cat " + catClass(item.category);
+  badge.style.setProperty("--tone", feedTone(item.category));
   badge.textContent = item.category;
 
   const rightMeta = document.createElement("div");
@@ -647,7 +669,7 @@ function renderSidebarFeed() {
     const btn = document.createElement("button");
     btn.className = "no-drag";
     btn.textContent = sidebarFeedRefreshing ? (sidebarFeedProgressMsg || "Refreshing…") : "↻ Refresh";
-    btn.disabled = sidebarFeedRefreshing;
+    btn.disabled = sidebarFeedRefreshing || !window.electronAPI;
     btn.addEventListener("click", runSidebarFeedRefresh);
     meta.appendChild(label); meta.appendChild(btn);
   } else {
@@ -656,7 +678,7 @@ function renderSidebarFeed() {
     const btn = document.createElement("button");
     btn.className = "no-drag";
     btn.textContent = sidebarFeedRefreshing ? (sidebarFeedProgressMsg || "Loading…") : "↻ Load digest";
-    btn.disabled = sidebarFeedRefreshing;
+    btn.disabled = sidebarFeedRefreshing || !window.electronAPI;
     btn.addEventListener("click", runSidebarFeedRefresh);
     meta.appendChild(label); meta.appendChild(btn);
   }
@@ -678,7 +700,9 @@ function renderSidebarFeed() {
   if (!sidebarFeedData) {
     const err = document.createElement("div");
     err.className = "feed-error";
-    err.textContent = 'Click "Load digest" to fetch the latest signals via Claude.';
+    err.textContent = window.electronAPI
+      ? 'Load a digest to review the latest signals.'
+      : "Live digests are available in the desktop app. Your snippet library and meeting notes work here.";
     snippetList.appendChild(err);
     return;
   }
@@ -786,177 +810,9 @@ feedTabSaved.addEventListener("click", () => {
 
 // ── Meeting Mode ─────────────────────────────────────────────────────────────
 
-function meetingElapsed(start) {
-  const s = Math.floor((Date.now() - start) / 1000);
-  const m = Math.floor(s / 60);
-  return `${String(m).padStart(2,"0")}:${String(s % 60).padStart(2,"0")}`;
-}
-
-function meetingDurationLabel(ms) {
-  const m = Math.floor(ms / 60000);
-  return m < 1 ? "< 1 min" : `${m} min`;
-}
-
-function startMeeting() {
-  meetingActive = true;
-  meetingStartTime = Date.now();
-  meetingNotes = [];
-  meetingTimerInterval = setInterval(() => {
-    const el = document.getElementById("sidebarMeetingTimer");
-    if (el) el.textContent = meetingElapsed(meetingStartTime);
-  }, 1000);
-  document.getElementById("meetingLiveDot").classList.remove("hidden");
-  window.electronAPI && window.electronAPI.trackEvent("meeting_start", {});
-  renderMeetingView();
-}
-
-function addMeetingNote() {
-  const input = document.getElementById("sidebarMeetingNoteInput");
-  const text = (input ? input.value : "").trim();
-  if (!text) return;
-  meetingNotes.push({ text, elapsed: Date.now() - meetingStartTime });
-  input.value = "";
-  renderMeetingNotesList();
-}
-
-function endMeeting() {
-  clearInterval(meetingTimerInterval);
-  meetingTimerInterval = null;
-  const duration = Date.now() - meetingStartTime;
-  const startedAt = new Date(meetingStartTime);
-
-  let meetCat = categories.find(c => c.name.toLowerCase() === "meetings");
-  if (!meetCat) {
-    meetCat = { id: uid(), name: "Meetings", snippets: [] };
-    categories.push(meetCat);
-  }
-  const dateStr = startedAt.toLocaleDateString("en-US", { month: "short", day: "numeric" });
-  const timeStr = startedAt.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
-  const label = `Meeting — ${dateStr}, ${timeStr} (${meetingDurationLabel(duration)})`;
-  const content = meetingNotes.length > 0
-    ? meetingNotes.map(n => {
-        const m = Math.floor(n.elapsed / 60000);
-        const s = Math.floor((n.elapsed % 60000) / 1000);
-        return `[${String(m).padStart(2,"0")}:${String(s).padStart(2,"0")}] ${n.text}`;
-      }).join("\n")
-    : "(no notes taken)";
-  meetCat.snippets.unshift({ id: uid(), label, content });
-  saveCategories();
-
-  const past = JSON.parse(localStorage.getItem("pastMeetings") || "[]");
-  past.unshift({ label, content, ts: meetingStartTime });
-  localStorage.setItem("pastMeetings", JSON.stringify(past.slice(0, 10)));
-
-  meetingActive = false;
-  meetingStartTime = null;
-  meetingNotes = [];
-  document.getElementById("meetingLiveDot").classList.add("hidden");
-  window.electronAPI && window.electronAPI.trackEvent("meeting_end", { durationMin: Math.floor(duration / 60000) });
-  renderMeetingView();
-
-  const msg = document.createElement("div");
-  msg.style.cssText = "position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#3f8f6b;color:#fff;padding:8px 18px;border-radius:8px;font-size:13px;font-weight:600;z-index:999;";
-  msg.textContent = `✓ Meeting saved (${meetingDurationLabel(duration)})`;
-  document.body.appendChild(msg);
-  setTimeout(() => msg.remove(), 2500);
-}
-
-function renderMeetingNotesList() {
-  const list = document.getElementById("sidebarMeetingNotesList");
-  if (!list) return;
-  list.innerHTML = "";
-  [...meetingNotes].reverse().forEach(n => {
-    const item = document.createElement("div");
-    item.className = "meeting-note-item";
-    const m = Math.floor(n.elapsed / 60000);
-    const s = Math.floor((n.elapsed % 60000) / 1000);
-    const time = document.createElement("span");
-    time.className = "meeting-note-time";
-    time.textContent = `${String(m).padStart(2,"0")}:${String(s).padStart(2,"0")}`;
-    const text = document.createElement("span");
-    text.textContent = n.text;
-    item.appendChild(time);
-    item.appendChild(text);
-    list.appendChild(item);
-  });
-}
-
+// The calendar, live notes, recordings and meeting record live in docs/meetings.js.
 function renderMeetingView() {
-  snippetList.innerHTML = "";
-  const wrap = document.createElement("div");
-  wrap.className = "meeting-view";
-
-  if (!meetingActive) {
-    // Start button
-    const startBtn = document.createElement("button");
-    startBtn.className = "meeting-start-btn";
-    startBtn.innerHTML = `<svg width="16" height="16" viewBox="0 0 36 36" fill="currentColor"><path d="M6,4V32L30,18Z"/></svg> Start Meeting`;
-    startBtn.addEventListener("click", startMeeting);
-    wrap.appendChild(startBtn);
-
-    // Past meetings
-    const past = JSON.parse(localStorage.getItem("pastMeetings") || "[]");
-    if (past.length > 0) {
-      const hdr = document.createElement("div");
-      hdr.className = "meeting-past-header";
-      hdr.textContent = "Past Meetings";
-      wrap.appendChild(hdr);
-      past.slice(0, 5).forEach(m => {
-        const item = document.createElement("div");
-        item.className = "meeting-past-item";
-        const lbl = document.createElement("div");
-        lbl.className = "mpi-label";
-        lbl.textContent = m.label;
-        item.appendChild(lbl);
-        if (m.content && m.content !== "(no notes taken)") {
-          const notes = document.createElement("div");
-          notes.className = "mpi-notes";
-          notes.textContent = m.content.slice(0, 200) + (m.content.length > 200 ? "…" : "");
-          item.appendChild(notes);
-        }
-        wrap.appendChild(item);
-      });
-    }
-  } else {
-    // Active meeting
-    const timerRow = document.createElement("div");
-    timerRow.className = "meeting-timer-row";
-    const timer = document.createElement("div");
-    timer.className = "meeting-timer";
-    timer.id = "sidebarMeetingTimer";
-    timer.textContent = meetingElapsed(meetingStartTime);
-    const endBtn = document.createElement("button");
-    endBtn.className = "meeting-end-btn";
-    endBtn.textContent = "End Meeting";
-    endBtn.addEventListener("click", endMeeting);
-    timerRow.appendChild(timer);
-    timerRow.appendChild(endBtn);
-    wrap.appendChild(timerRow);
-
-    const noteRow = document.createElement("div");
-    noteRow.className = "meeting-note-row";
-    const noteInput = document.createElement("input");
-    noteInput.type = "text";
-    noteInput.className = "meeting-note-input";
-    noteInput.id = "sidebarMeetingNoteInput";
-    noteInput.placeholder = "Quick note… (Enter to save)";
-    noteInput.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); addMeetingNote(); } });
-    const noteAdd = document.createElement("button");
-    noteAdd.className = "meeting-note-add";
-    noteAdd.textContent = "Add";
-    noteAdd.addEventListener("click", addMeetingNote);
-    noteRow.appendChild(noteInput);
-    noteRow.appendChild(noteAdd);
-    wrap.appendChild(noteRow);
-
-    const notesList = document.createElement("div");
-    notesList.className = "meeting-notes-list";
-    notesList.id = "sidebarMeetingNotesList";
-    wrap.appendChild(notesList);
-    renderMeetingNotesList();
-  }
-
-  snippetList.appendChild(wrap);
+  if (window.vaultMeetings) window.vaultMeetings.render(snippetList);
 }
 
 // ── View button handlers ──────────────────────────────────────────────────────
@@ -1071,23 +927,6 @@ function showSettingsStatus(msg, isError) {
 
 settingsBtn.addEventListener("click", openSettings);
 settingsBack.addEventListener("click", closeSettings);
-
-[
-  [settingsBtn, "Settings"],
-  [document.getElementById("themeToggle"), "Toggle dark/light mode"],
-  [closeBtn, "Close sidebar"],
-  [settingsBack, "Back"],
-].forEach(([control, label]) => {
-  control.setAttribute("role", "button");
-  control.setAttribute("tabindex", "0");
-  control.setAttribute("aria-label", label);
-  control.addEventListener("keydown", event => {
-    if (event.key === "Enter" || event.key === " ") {
-      event.preventDefault();
-      control.click();
-    }
-  });
-});
 
 if (!window.electronAPI) closeBtn.classList.add("hidden");
 

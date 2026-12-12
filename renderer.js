@@ -2,7 +2,7 @@
 // Stores its own snippets locally (separate from the Chrome extension's
 // storage for now — see README for the plan to unify them via export/import).
 
-const CATEGORY_COLORS = ["#e8a33d", "#5b7fde", "#3f8f6b", "#c15b5b", "#8b6fc9"];
+const CATEGORY_COLORS = ["var(--hue-cobalt)", "var(--hue-teal)", "var(--hue-saffron)", "var(--hue-coral)", "var(--hue-plum)", "var(--hue-moss)"];
 
 const DEFAULT_CATEGORIES = [
   {
@@ -128,13 +128,6 @@ function showToast(msg) {
   toastTimeout = setTimeout(() => toastEl.classList.remove("show"), 1800);
 }
 
-function triggerHappy() {
-  fab.classList.remove("mascot-happy");
-  void fab.offsetWidth; // reflow so re-adding the class re-triggers the animation
-  fab.classList.add("mascot-happy");
-  setTimeout(() => fab.classList.remove("mascot-happy"), 650);
-}
-
 function extractPlaceholders(content) {
   const matches = content.match(/\{(\w+)\}/g) || [];
   return [...new Set(matches.map((m) => m.slice(1, -1)))];
@@ -154,6 +147,7 @@ function recordCopy(snippetId) {
   s.todayCopies++;
   s.lastCopied = Date.now();
   localStorage.setItem("snippetStats", JSON.stringify(stats));
+  if (window.vaultUI && window.vaultUI.logCopy) window.vaultUI.logCopy();
 }
 
 function handleCopyClick(snip, itemEl, badgeEl) {
@@ -169,7 +163,6 @@ function handleCopyClick(snip, itemEl, badgeEl) {
   window.electronAPI.copyToClipboard(text).then(() => {
     recordCopy(snip.id);
     showToast("Copied — press Cmd/Ctrl+V to paste");
-    triggerHappy();
     if (itemEl) {
       itemEl.classList.remove("flash");
       void itemEl.offsetWidth;
@@ -634,7 +627,6 @@ function openPanel() {
   window.electronAPI.resizeWindow(true);
   showListView();
   renderAll();
-  triggerHappy();
 }
 
 function closePanel() {
@@ -646,7 +638,6 @@ function closePanel() {
 }
 
 fab.addEventListener("click", () => {
-  triggerHappy();
   window.electronAPI.openSidebar();
 });
 
@@ -1143,7 +1134,7 @@ function showClipboardToast(url) {
   const msg = document.createElement("div");
   msg.className = "clip-toast-msg";
   const short = url.length > 48 ? url.slice(0, 46) + "…" : url;
-  msg.textContent = `💾 Save link to Snippets?`;
+  msg.textContent = "Save this link to your snippets?";
 
   const sub = document.createElement("div");
   sub.className = "clip-toast-url";

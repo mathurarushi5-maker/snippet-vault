@@ -17,11 +17,20 @@
       "sidebar.html",
       "renderer.js",
       "sidebar.js",
+      "docs/workspace.css",
+      "docs/workspace-ui.js",
+      "docs/meetings-sample.js",
+      "docs/meetings.js",
+      "docs/meetings.css",
+      "docs/companion.css",
       "package.json"
     ],
     "mac": {
       "target": "dmg",
-      "category": "public.app-category.productivity"
+      "category": "public.app-category.productivity",
+      "extendInfo": {
+        "NSMicrophoneUsageDescription": "Signal Vault records meeting audio only when you turn recording on for a meeting."
+      }
     },
     "dmg": {
       "title": "Signal Vault"

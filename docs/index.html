@@ -1,15 +1,15 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Signal Vault</title>
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🔐</text></svg>" />
   <script>
     (function() {
       const saved = localStorage.getItem('pm-theme');
-      const dark = saved ? saved === 'dark' : window.matchMedia('(prefers-color-scheme: dark)').matches;
+      const dark = saved === 'dark';
       if (dark) document.documentElement.classList.add('dark');
+      if (localStorage.getItem('sv-density') === 'compact') document.documentElement.classList.add('density-compact');
     })();
   </script>
   <style>
@@ -544,7 +544,7 @@
     .card {
       position: relative;
       border: 1px solid color-mix(in srgb, var(--spine-color) 18%, var(--item-border));
-      border-left: 4px solid var(--spine-color, #e8a33d);
+      border-left: 1px solid var(--spine-color, #e8a33d);
       border-radius: 12px;
       padding: 10px 12px;
       background: color-mix(in srgb, var(--spine-color) 5%, var(--item-bg));
@@ -773,12 +773,12 @@
       font-family: inherit;
       cursor: pointer;
       letter-spacing: 0.01em;
-      box-shadow: 0 2px 8px rgba(232, 163, 61, 0.35);
+      box-shadow: none;
       transition: box-shadow 0.12s, transform 0.1s;
     }
 
     .add-section .add-bar button:hover {
-      box-shadow: 0 3px 12px rgba(232, 163, 61, 0.50);
+      box-shadow: none;
       transform: translateY(-1px);
     }
 
@@ -822,7 +822,7 @@
       0%, 100% { transform: scale(1); }
       38%       { transform: scale(1.4); }
     }
-    .copy-badge.pop { animation: badgePop 0.32s cubic-bezier(0.34,1.56,0.64,1) forwards; }
+    .copy-badge.pop { animation: badgePop 0.32s ease-out forwards; }
 
     /* Settings */
     .settings-btn {
@@ -961,25 +961,30 @@
       .sidebar-title-main { font-size: 15px; }
     }
   </style>
+  <link rel="stylesheet" href="workspace.css" />
+  <script src="workspace-ui.js" defer></script>
+  <link rel="stylesheet" href="meetings.css" />
+  <script src="meetings-sample.js" defer></script>
+  <script src="meetings.js" defer></script>
 </head>
 <body>
   <div class="top-banner">
-    <span>🔐 <span class="brand">Signal Vault</span></span>
+    <span class="brand">Signal Vault</span>
     <span class="version-badge">Web</span>
     <span style="opacity:0.5;">PM Productivity Tool</span>
   </div>
   <div class="page-wrap">
-    <div class="sidebar">
+    <div class="sidebar" data-view="snippets">
       <div class="sidebar-header">
         <div class="sidebar-title">
-          <div class="sidebar-title-main"><span class="title-accent">Signal</span> Vault</div>
-          <div class="sidebar-title-sub">Full View</div>
+          <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
+          <div class="sidebar-title-main">Signal Vault<span>Your working collection</span></div>
         </div>
-        <div style="display:flex;align-items:center;gap:12px;">
+        <div class="header-controls">
           <div class="view-toggle">
             <button class="view-btn active" id="snippetsViewBtn">Snippets</button>
             <button class="view-btn feed-btn" id="feedViewBtn">Feed <span class="feed-new-dot hidden" id="feedNewDot"></span></button>
-            <button class="view-btn" id="meetingViewBtn">🎙 Meeting <span class="meeting-live-dot hidden" id="meetingLiveDot"></span></button>
+            <button class="view-btn" id="meetingViewBtn">Meetings <span class="meeting-live-dot hidden" id="meetingLiveDot"></span></button>
           </div>
           <span class="settings-btn" id="settingsBtn" title="Settings"><svg width="16" height="16" viewBox="0 0 36 36" fill="currentColor" aria-hidden="true"><path d="M32.9 15.793h-3.111a11.953 11.953 0 0 0-1.842-4.507l2.205-2.206a1.1 1.1 0 0 0 0-1.56l-1.673-1.672a1.1 1.1 0 0 0-1.56 0l-2.205 2.205a11.925 11.925 0 0 0-4.507-1.841V3.1A1.1 1.1 0 0 0 19.1 2h-2.2a1.1 1.1 0 0 0-1.1 1.1v3.112a11.925 11.925 0 0 0-4.507 1.841l-2.2-2.205a1.1 1.1 0 0 0-1.56 0L5.848 7.52a1.1 1.1 0 0 0 0 1.56l2.205 2.206a11.953 11.953 0 0 0-1.842 4.507H3.1A1.1 1.1 0 0 0 2 16.9v2.2a1.1 1.1 0 0 0 1.1 1.1h3.111a11.934 11.934 0 0 0 1.842 4.507l-2.205 2.212a1.1 1.1 0 0 0 0 1.56l1.673 1.673a1.1 1.1 0 0 0 1.56 0l2.205-2.205a11.925 11.925 0 0 0 4.507 1.841V32.9A1.1 1.1 0 0 0 16.9 34h2.2a1.1 1.1 0 0 0 1.1-1.1v-3.112a11.925 11.925 0 0 0 4.507-1.841l2.205 2.205a1.1 1.1 0 0 0 1.56 0l1.673-1.673a1.1 1.1 0 0 0 0-1.56l-2.205-2.205a11.934 11.934 0 0 0 1.842-4.507H32.9A1.1 1.1 0 0 0 34 19.1v-2.2a1.1 1.1 0 0 0-1.1-1.107ZM22.414 18A4.414 4.414 0 1 1 18 13.586 4.414 4.414 0 0 1 22.414 18Z"/></svg></span>
           <span class="theme-toggle" id="themeToggle" title="Toggle dark/light mode"></span>
@@ -987,6 +992,10 @@
         </div>
       </div>
 
+      <section class="workspace-intro">
+        <div><h1 id="workspaceHeading">The snippet library.</h1><p id="workspaceDescription">Good words, ready when you need them.</p></div>
+        <span class="local-status"><span aria-hidden="true"></span>Stored on this device</span>
+      </section>
       <div class="analytics">
         <div class="section-title">
           <svg width="13" height="13" viewBox="0 0 36 36" fill="currentColor" aria-hidden="true"><path d="M26,3V30h6V3a1,1,0,0,0-1-1H27A1,1,0,0,0,26,3Z"/><path d="M18,13V30h6V13a1,1,0,0,0-1-1H19A1,1,0,0,0,18,13Z"/><path d="M10,21v9h6V21a1,1,0,0,0-1-1H11A1,1,0,0,0,10,21Z"/><path d="M2,25v5H8V25a1,1,0,0,0-1-1H3A1,1,0,0,0,2,25Z"/></svg>
@@ -1023,7 +1032,8 @@
       <div class="search-row">
         <div class="search-wrap">
           <svg class="search-icon" width="14" height="14" viewBox="0 0 36 36" fill="currentColor" aria-hidden="true"><path d="M33.173,30.215,25.4,22.443A12.826,12.826,0,1,0,22.443,25.4l7.772,7.772a2.1,2.1,0,0,0,2.958-2.958ZM6,15a9,9,0,1,1,9,9A9,9,0,0,1,6,15Z"/></svg>
-          <input type="text" id="searchInput" placeholder="Search snippets…" />
+          <input type="search" id="searchInput" aria-label="Search snippets" placeholder="Find a phrase, a link, a reply..." />
+          <kbd class="search-shortcut" aria-hidden="true">/</kbd>
         </div>
       </div>
 
@@ -1039,7 +1049,7 @@
       <div class="settings-panel hidden" id="settingsPanel">
         <div class="settings-header">
           <span class="settings-title">Settings</span>
-          <span class="settings-back" id="settingsBack">← Back</span>
+          <button class="settings-back" id="settingsBack">Back to workspace</button>
         </div>
         <div class="settings-body">
           <div class="settings-section-label">Slack integration</div>
@@ -1050,7 +1060,7 @@
             <button class="settings-save-btn" id="settingsSaveBtn">Save</button>
             <button class="settings-clear-btn" id="settingsClearBtn">Clear</button>
           </div>
-          <div class="settings-status hidden" id="settingsStatus"></div>
+          <div class="settings-status hidden" id="settingsStatus" role="status"></div>
 
           <div class="settings-section-label" style="margin-top:20px;">Analytics</div>
           <p class="settings-hint">Paste your Google Apps Script web app URL to send usage events to your Google Sheet.</p>
@@ -1061,14 +1071,15 @@
 
       <div class="add-section">
         <div class="add-bar">
-          <button id="addSnippetBtn">+ Add snippet</button>
+          <span>Keep the useful things.</span>
+          <button id="addSnippetBtn">New snippet</button>
         </div>
         <div class="add-form hidden" id="addForm">
-          <div class="field-label">Category</div>
+          <label class="field-label" for="addCategory">Category</label>
           <select id="addCategory"></select>
-          <div class="field-label">Label</div>
+          <label class="field-label" for="addLabel">Name</label>
           <input type="text" id="addLabel" placeholder="e.g. Escalation ack" />
-          <div class="field-label">Content</div>
+          <label class="field-label" for="addContent">Content</label>
           <textarea id="addContent" placeholder="Use {placeholder} for fill-in-the-blank parts"></textarea>
           <div class="edit-actions">
             <button class="save-btn" id="addSaveBtn">Save</button>
@@ -1132,7 +1143,7 @@
 
     // ── sidebar.js (inlined with browser adaptations) ──
 
-    const CATEGORY_COLORS = ["#e8a33d", "#5b7fde", "#3f8f6b", "#c15b5b", "#8b6fc9"];
+    const CATEGORY_COLORS = ["var(--hue-cobalt)", "var(--hue-teal)", "var(--hue-saffron)", "var(--hue-coral)", "var(--hue-plum)", "var(--hue-moss)"];
 
     let categories = [];
     let stats = {};
@@ -1145,12 +1156,6 @@
     let sidebarFeedProgressMsg = "";
     let sidebarSlackWebhook = "";
     let feedTabFilter = "all"; // "all" | "saved"
-
-    // Meeting state
-    let meetingActive = false;
-    let meetingStartTime = null;
-    let meetingNotes = []; // [{text, elapsed}]
-    let meetingTimerInterval = null;
 
     const closeBtn = document.getElementById("closeBtn");
     const searchInput = document.getElementById("searchInput");
@@ -1198,6 +1203,7 @@
       s.todayCopies++;
       s.lastCopied = Date.now();
       localStorage.setItem("snippetStats", JSON.stringify(stats));
+      if (window.vaultUI) window.vaultUI.logCopy();
     }
 
     function computeAnalytics() {
@@ -1280,6 +1286,7 @@
         const dot = document.createElement("span");
         dot.className = "dot";
         dot.style.background = color;
+    pill.style.setProperty("--pill", color);
         pill.appendChild(dot);
       }
       pill.appendChild(document.createTextNode(name));
@@ -1436,30 +1443,25 @@
         text = fillPlaceholders(text, values);
       }
 
-      if (window.electronAPI) {
-        window.electronAPI.copyToClipboard(text).then(() => {
-          recordCopy(snip.id);
-          renderAnalytics();
-          if (badge) {
-            const s = stats[snip.id];
-            badge.textContent = `${s.copies}×`;
-            badge.classList.remove("flash");
-            void badge.offsetWidth;
-            badge.classList.add("flash");
-            setTimeout(() => badge.classList.remove("flash"), 400);
-            badge.classList.remove("pop");
-            void badge.offsetWidth;
-            badge.classList.add("pop");
-            setTimeout(() => badge.classList.remove("pop"), 360);
-          }
-          if (cardEl) {
-            cardEl.classList.remove("card-flash");
-            void cardEl.offsetWidth;
-            cardEl.classList.add("card-flash");
-            setTimeout(() => cardEl.classList.remove("card-flash"), 560);
-          }
-        });
-      }
+      const copying = window.electronAPI
+        ? window.electronAPI.copyToClipboard(text)
+        : navigator.clipboard.writeText(text);
+      copying.then(() => {
+        recordCopy(snip.id);
+        renderAnalytics();
+        if (badge) {
+          const s = stats[snip.id];
+          badge.textContent = `${s.copies}×`;
+          badge.classList.remove("pop");
+          void badge.offsetWidth;
+          badge.classList.add("pop");
+          setTimeout(() => badge.classList.remove("pop"), 360);
+        }
+        if (cardEl && window.vaultUI) window.vaultUI.copied(cardEl);
+      }).catch(error => {
+        console.error("Snippet copy failed", error);
+        if (window.vaultUI) window.vaultUI.notice("Could not copy. Allow clipboard access and try again.");
+      });
     }
 
     function showInlineEdit(snip, cat, card) {
@@ -1556,7 +1558,11 @@
       const label = addLabel.value.trim();
       const content = addContent.value.trim();
       const catId = addCategory.value;
-      if (!label || !content) return;
+      if (!label || !content) {
+        window.vaultUI.notice("Give your snippet a name and some content before saving.");
+        (!label ? addLabel : addContent).focus();
+        return;
+      }
       const cat = categories.find(c => c.id === catId);
       if (!cat) return;
       cat.snippets.push({ id: uid(), label, content });
@@ -1597,6 +1603,12 @@
     addSaveBtn.addEventListener("click", handleAddSave);
     addCancelBtn.addEventListener("click", hideAddForm);
 
+    // The quick-copy palette writes stats directly; reload so in-memory data stays current.
+    window.addEventListener("vault:data-changed", () => {
+      loadData();
+      renderAll();
+    });
+
     // Refresh when localStorage changes (other tabs)
     window.addEventListener("storage", e => {
       if (e.key === "snippetStats" || e.key === "categories") {
@@ -1621,6 +1633,8 @@
       return `${Math.floor(h / 24)}d ago`;
     }
 
+    const FEED_TONES = ["var(--hue-teal)", "var(--hue-plum)", "var(--hue-saffron)", "var(--hue-moss)", "var(--hue-cobalt)", "var(--hue-coral)"];
+    function feedTone(cat) { let n = 0; for (const ch of String(cat || "")) n = (n * 31 + ch.charCodeAt(0)) >>> 0; return FEED_TONES[n % FEED_TONES.length]; }
     function catClass(cat) { return cat.replace(/[^a-zA-Z]/g, "-"); }
 
     function signalLabel(s) {
@@ -1678,6 +1692,7 @@
       top.className = "feed-item-top";
       const badge = document.createElement("span");
       badge.className = "feed-cat " + catClass(item.category);
+      badge.style.setProperty("--tone", feedTone(item.category));
       badge.textContent = item.category;
 
       const rightMeta = document.createElement("div");
@@ -1918,180 +1933,12 @@
 
     // ── Meeting Mode ─────────────────────────────────────────────────────────────
 
-    function meetingElapsed(start) {
-      const s = Math.floor((Date.now() - start) / 1000);
-      const m = Math.floor(s / 60);
-      return `${String(m).padStart(2,"0")}:${String(s % 60).padStart(2,"0")}`;
-    }
-
-    function meetingDurationLabel(ms) {
-      const m = Math.floor(ms / 60000);
-      return m < 1 ? "< 1 min" : `${m} min`;
-    }
-
-    function startMeeting() {
-      meetingActive = true;
-      meetingStartTime = Date.now();
-      meetingNotes = [];
-      meetingTimerInterval = setInterval(() => {
-        const el = document.getElementById("sidebarMeetingTimer");
-        if (el) el.textContent = meetingElapsed(meetingStartTime);
-      }, 1000);
-      document.getElementById("meetingLiveDot").classList.remove("hidden");
-      window.electronAPI && window.electronAPI.trackEvent("meeting_start", {});
-      renderMeetingView();
-    }
-
-    function addMeetingNote() {
-      const input = document.getElementById("sidebarMeetingNoteInput");
-      const text = (input ? input.value : "").trim();
-      if (!text) return;
-      meetingNotes.push({ text, elapsed: Date.now() - meetingStartTime });
-      input.value = "";
-      renderMeetingNotesList();
-    }
-
-    function endMeeting() {
-      clearInterval(meetingTimerInterval);
-      meetingTimerInterval = null;
-      const duration = Date.now() - meetingStartTime;
-      const startedAt = new Date(meetingStartTime);
-
-      let meetCat = categories.find(c => c.name.toLowerCase() === "meetings");
-      if (!meetCat) {
-        meetCat = { id: uid(), name: "Meetings", snippets: [] };
-        categories.push(meetCat);
-      }
-      const dateStr = startedAt.toLocaleDateString("en-US", { month: "short", day: "numeric" });
-      const timeStr = startedAt.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
-      const label = `Meeting — ${dateStr}, ${timeStr} (${meetingDurationLabel(duration)})`;
-      const content = meetingNotes.length > 0
-        ? meetingNotes.map(n => {
-            const m = Math.floor(n.elapsed / 60000);
-            const s = Math.floor((n.elapsed % 60000) / 1000);
-            return `[${String(m).padStart(2,"0")}:${String(s).padStart(2,"0")}] ${n.text}`;
-          }).join("\n")
-        : "(no notes taken)";
-      meetCat.snippets.unshift({ id: uid(), label, content });
-      saveCategories();
-
-      const past = JSON.parse(localStorage.getItem("pastMeetings") || "[]");
-      past.unshift({ label, content, ts: meetingStartTime });
-      localStorage.setItem("pastMeetings", JSON.stringify(past.slice(0, 10)));
-
-      meetingActive = false;
-      meetingStartTime = null;
-      meetingNotes = [];
-      document.getElementById("meetingLiveDot").classList.add("hidden");
-      window.electronAPI && window.electronAPI.trackEvent("meeting_end", { durationMin: Math.floor(duration / 60000) });
-      renderMeetingView();
-
-      const msg = document.createElement("div");
-      msg.style.cssText = "position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#3f8f6b;color:#fff;padding:8px 18px;border-radius:8px;font-size:13px;font-weight:600;z-index:999;";
-      msg.textContent = `✓ Meeting saved (${meetingDurationLabel(duration)})`;
-      document.body.appendChild(msg);
-      setTimeout(() => msg.remove(), 2500);
-    }
-
-    function renderMeetingNotesList() {
-      const list = document.getElementById("sidebarMeetingNotesList");
-      if (!list) return;
-      list.innerHTML = "";
-      [...meetingNotes].reverse().forEach(n => {
-        const item = document.createElement("div");
-        item.className = "meeting-note-item";
-        const m = Math.floor(n.elapsed / 60000);
-        const s = Math.floor((n.elapsed % 60000) / 1000);
-        const time = document.createElement("span");
-        time.className = "meeting-note-time";
-        time.textContent = `${String(m).padStart(2,"0")}:${String(s).padStart(2,"0")}`;
-        const text = document.createElement("span");
-        text.textContent = n.text;
-        item.appendChild(time);
-        item.appendChild(text);
-        list.appendChild(item);
-      });
-    }
-
+    // The calendar, live notes, recordings and meeting record live in meetings.js.
     function renderMeetingView() {
-      snippetList.innerHTML = "";
       searchRow.classList.add("hidden");
       filtersEl.classList.add("hidden");
       addSection.classList.add("hidden");
-      const wrap = document.createElement("div");
-      wrap.className = "meeting-view";
-
-      if (!meetingActive) {
-        // Start button
-        const startBtn = document.createElement("button");
-        startBtn.className = "meeting-start-btn";
-        startBtn.innerHTML = `<svg width="16" height="16" viewBox="0 0 36 36" fill="currentColor"><path d="M6,4V32L30,18Z"/></svg> Start Meeting`;
-        startBtn.addEventListener("click", startMeeting);
-        wrap.appendChild(startBtn);
-
-        // Past meetings
-        const past = JSON.parse(localStorage.getItem("pastMeetings") || "[]");
-        if (past.length > 0) {
-          const hdr = document.createElement("div");
-          hdr.className = "meeting-past-header";
-          hdr.textContent = "Past Meetings";
-          wrap.appendChild(hdr);
-          past.slice(0, 5).forEach(m => {
-            const item = document.createElement("div");
-            item.className = "meeting-past-item";
-            const lbl = document.createElement("div");
-            lbl.className = "mpi-label";
-            lbl.textContent = m.label;
-            item.appendChild(lbl);
-            if (m.content && m.content !== "(no notes taken)") {
-              const notes = document.createElement("div");
-              notes.className = "mpi-notes";
-              notes.textContent = m.content.slice(0, 200) + (m.content.length > 200 ? "…" : "");
-              item.appendChild(notes);
-            }
-            wrap.appendChild(item);
-          });
-        }
-      } else {
-        // Active meeting
-        const timerRow = document.createElement("div");
-        timerRow.className = "meeting-timer-row";
-        const timer = document.createElement("div");
-        timer.className = "meeting-timer";
-        timer.id = "sidebarMeetingTimer";
-        timer.textContent = meetingElapsed(meetingStartTime);
-        const endBtn = document.createElement("button");
-        endBtn.className = "meeting-end-btn";
-        endBtn.textContent = "End Meeting";
-        endBtn.addEventListener("click", endMeeting);
-        timerRow.appendChild(timer);
-        timerRow.appendChild(endBtn);
-        wrap.appendChild(timerRow);
-
-        const noteRow = document.createElement("div");
-        noteRow.className = "meeting-note-row";
-        const noteInput = document.createElement("input");
-        noteInput.type = "text";
-        noteInput.className = "meeting-note-input";
-        noteInput.id = "sidebarMeetingNoteInput";
-        noteInput.placeholder = "Quick note… (Enter to save)";
-        noteInput.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); addMeetingNote(); } });
-        const noteAdd = document.createElement("button");
-        noteAdd.className = "meeting-note-add";
-        noteAdd.textContent = "Add";
-        noteAdd.addEventListener("click", addMeetingNote);
-        noteRow.appendChild(noteInput);
-        noteRow.appendChild(noteAdd);
-        wrap.appendChild(noteRow);
-
-        const notesList = document.createElement("div");
-        notesList.className = "meeting-notes-list";
-        notesList.id = "sidebarMeetingNotesList";
-        wrap.appendChild(notesList);
-        renderMeetingNotesList();
-      }
-
-      snippetList.appendChild(wrap);
+      if (window.vaultMeetings) window.vaultMeetings.render(snippetList);
     }
 
     // ── View button handlers ──────────────────────────────────────────────────────
