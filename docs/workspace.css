@@ -467,7 +467,7 @@ body .view-btn .feed-new-dot, body .view-btn .meeting-live-dot { margin-left: au
 body .library .snippet-list { grid-row: auto; grid-column: auto; flex: none; padding: 0; overflow: visible; min-height: 0; gap: 0; }
 .detail { display: none; }
 @media (min-width: 1000px) {
-  .sidebar[data-view="snippets"] .detail { display: flex; flex-direction: column; gap: 18px; width: clamp(320px, 28vw, 400px); flex-shrink: 0; overflow: auto; margin: 0 44px 24px 0; padding: 22px 24px 24px; border: 1px solid var(--rule); border-top: 4px solid var(--tone, var(--accent)); border-radius: var(--radius); background: var(--surface); align-self: flex-start; max-height: 100%; }
+  .sidebar[data-view="snippets"] .detail { display: flex; flex-direction: column; gap: 18px; width: clamp(320px, 28vw, 400px); flex-shrink: 0; overflow: auto; margin: 0 44px 24px 0; padding: 22px 24px 24px; border: 1px solid var(--rule); border-radius: var(--radius); background: var(--surface); align-self: flex-start; max-height: 100%; }
   .sidebar[data-view="snippets"] .library-main { padding-right: 28px; }
 }
 .sidebar[data-view] .detail[hidden] { display: none; }
