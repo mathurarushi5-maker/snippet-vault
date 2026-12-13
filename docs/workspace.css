@@ -430,7 +430,8 @@ html.density-compact body .card button.copy-btn { padding: 4px 10px; }
 html.density-compact body .card button.star { top: 9px; min-height: 24px; padding: 3px; }
 html.density-compact body .cat-divider { padding: 16px 0 6px; }
 /* Navigation rail: tinted chips with a live meta line */
-body .view-toggle { gap: 4px; }
+body .view-toggle { gap: 4px; align-items: stretch; }
+body .view-toggle .view-btn { justify-content: flex-start; text-align: left; }
 body .view-btn { position: relative; gap: 12px; min-height: 54px; padding: 8px 10px; transition: background 160ms ease-out, color 160ms ease-out; }
 .view-chip { display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; flex-shrink: 0; border-radius: var(--radius); background: color-mix(in srgb, var(--view-hue, var(--accent)) 12%, transparent); color: var(--view-hue, var(--accent)); transition: background 160ms ease-out, color 160ms ease-out; }
 .view-chip .vault-icon { width: 18px; height: 18px; }
@@ -594,7 +595,7 @@ html.dark .pack-add:hover { color: var(--paper); }
   body .sidebar { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto auto auto auto minmax(0, 1fr) auto; }
   body .sidebar-header, html.dark .sidebar-header { grid-column: 1; grid-row: 1; flex-direction: row; align-items: center; flex-wrap: wrap; padding: 18px 24px; gap: 18px; border-right: 0; border-bottom: 1px solid var(--rule); }
   .header-controls { flex-direction: row; align-items: center; justify-content: flex-end; gap: 12px; }
-  body .view-toggle { flex-direction: row; gap: 3px; }
+  body .view-toggle { flex-direction: row; align-items: center; gap: 3px; }
   body .view-btn { gap: 7px; min-height: 38px; padding: 9px; }
   .rail-note { display: none; }
   .workspace-tools { padding: 0; border: 0; gap: 2px; }
