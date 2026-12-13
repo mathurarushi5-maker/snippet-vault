@@ -18,6 +18,7 @@
       "renderer.js",
       "sidebar.js",
       "docs/workspace.css",
+      "docs/vault-store.js",
       "docs/workspace-ui.js",
       "docs/meetings-sample.js",
       "docs/meetings.js",

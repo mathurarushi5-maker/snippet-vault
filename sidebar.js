@@ -37,14 +37,14 @@ function uid() {
 }
 
 function loadData() {
-  const rawCats = localStorage.getItem("categories");
+  const rawCats = vaultStore.getItem("categories");
   categories = rawCats ? JSON.parse(rawCats) : [];
-  const rawStats = localStorage.getItem("snippetStats");
+  const rawStats = vaultStore.getItem("snippetStats");
   stats = rawStats ? JSON.parse(rawStats) : {};
 }
 
 function saveCategories() {
-  localStorage.setItem("categories", JSON.stringify(categories));
+  vaultStore.setItem("categories", JSON.stringify(categories));
 }
 
 function recordCopy(snippetId) {
@@ -57,8 +57,8 @@ function recordCopy(snippetId) {
   s.copies++;
   s.todayCopies++;
   s.lastCopied = Date.now();
-  localStorage.setItem("snippetStats", JSON.stringify(stats));
-  if (window.vaultUI) window.vaultUI.logCopy();
+  vaultStore.setItem("snippetStats", JSON.stringify(stats));
+  if (window.vaultUI) window.vaultUI.logCopy(snippetId);
 }
 
 function computeAnalytics() {
@@ -214,6 +214,7 @@ function makeDivider(name, color) {
 function buildCard(snip, cat, color) {
   const card = document.createElement("div");
   card.className = "card";
+  card.dataset.id = snip.id;
   card.style.setProperty("--spine-color", color);
 
   const s = stats[snip.id] || { copies: 0 };
@@ -290,6 +291,10 @@ function fillPlaceholders(content, values) {
 function handleCopy(snip, badge, cardEl) {
   let text = snip.content;
   const placeholders = extractPlaceholders(text);
+  if (placeholders.length > 0 && window.vaultUI && window.vaultUI.fill) {
+    window.vaultUI.fill(snip.id);
+    return;
+  }
   if (placeholders.length > 0) {
     const values = {};
     placeholders.forEach(key => {

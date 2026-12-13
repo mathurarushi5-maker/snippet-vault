@@ -67,7 +67,7 @@
   function readJSON(key, fallback) {
     try {
       if (routed(key)) { const stored = sampleData()[key]; return stored == null ? fallback : JSON.parse(JSON.stringify(stored)); }
-      const value = JSON.parse(localStorage.getItem(key));
+      const value = JSON.parse((window.vaultStore || localStorage).getItem(key));
       return value == null ? fallback : value;
     } catch {
       return fallback;
@@ -76,7 +76,7 @@
   function writeJSON(key, value) {
     try {
       if (routed(key)) { sampleData()[key] = JSON.parse(JSON.stringify(value)); return true; }
-      localStorage.setItem(key, JSON.stringify(value));
+      (window.vaultStore || localStorage).setItem(key, JSON.stringify(value));
       return true;
     } catch {
       notice("This device is out of storage space for meetings. Delete an old recording or meeting and try again.");
@@ -85,7 +85,7 @@
   }
   function removeKey(key) {
     if (routed(key)) delete sampleData()[key];
-    else localStorage.removeItem(key);
+    else (window.vaultStore || localStorage).removeItem(key);
   }
   const notice = message => window.vaultUI && window.vaultUI.notice ? window.vaultUI.notice(message) : null;
   const uid = () => Math.random().toString(36).slice(2, 10);
@@ -848,7 +848,7 @@
     entry.copies++; entry.todayCopies++; entry.lastCopied = Date.now();
     stats[snippet.id] = entry;
     writeJSON("snippetStats", stats);
-    if (window.vaultUI) window.vaultUI.logCopy();
+    if (window.vaultUI) window.vaultUI.logCopy(snippet.id);
     window.dispatchEvent(new Event("vault:data-changed"));
     element.classList.add("is-copied");
     element.querySelector(".mt-copy-label").textContent = "Copied";
